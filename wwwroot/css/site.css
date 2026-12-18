@@ -1597,3 +1597,55 @@ button.sh-item__info[aria-expanded="true"] .sh-item__chev{transform:translateY(1
   .contact__form.legal-page__body{padding:24px 18px}
   .field textarea{font-size:16px}
 }
+
+/* ============ BLOG (/blog, /blog/*) ============ */
+.blog{padding:120px 0 100px;position:relative;z-index:1}
+.blog .crumbs{margin-bottom:24px}
+.blog__head{max-width:760px;margin-bottom:40px}
+.blog__head h1{font-size:clamp(40px,5vw,60px)}
+.blog__head p{margin-top:14px;font-size:18px;color:var(--muted)}
+.blog__list{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:24px}
+.blog-card a{display:flex;flex-direction:column;height:100%;padding:28px;background:var(--surface);border:1px solid var(--border);border-radius:14px;text-decoration:none;color:var(--text);transition:border-color .2s ease,transform .2s ease}
+.blog-card a:hover{border-color:var(--red);transform:translateY(-2px)}
+.blog-card h2{font-size:24px;margin:10px 0 12px}
+.blog-card p{color:var(--muted);font-size:15px;flex:1}
+.blog-card__meta{font-size:13px;color:var(--muted)}
+.blog-card__meta a{color:var(--red);font-weight:600;text-decoration:none}
+.blog-card__more{margin-top:18px;font-weight:600;color:var(--red)}
+.post__wrap{max-width:860px}
+.post__head h1{font-size:clamp(34px,4.6vw,52px);margin:12px 0 0}
+.post__lede{margin-top:18px;font-size:19px;color:var(--muted)}
+.post__shot{position:relative;margin:40px 0 48px;padding:36px 28px 48px;background:#3a0d48;border-radius:18px}
+.post__shot figcaption{position:absolute;left:28px;bottom:14px;font-size:13px;color:#d9c6df}
+.mk-tab{max-width:520px;background:#2a0834;border-radius:22px;padding:10px;box-shadow:0 24px 50px rgba(0,0,0,.35)}
+.mk-scr{background:#f6f4f8;color:#1d1320;border-radius:14px;padding:16px;font-size:14px;line-height:1.35}
+.mk-top{display:flex;justify-content:space-between;gap:8px;margin-bottom:10px}
+.mk-top b{color:#8a1fa8;font-size:17px}
+.mk-pill{font-size:12px;font-weight:700;padding:2px 10px;border-radius:999px;background:#fff1cf;color:#9a5a00}
+.mk-due{background:#fff3dc;color:#7a4b00;font-weight:700;border-radius:10px;padding:10px 12px;margin-bottom:10px}
+.mk-file{display:flex;justify-content:space-between;background:#fff;border:1px solid #e3e1e8;border-radius:10px;padding:8px 10px;margin-bottom:12px;font-weight:600}
+.mk-file span{color:#8a8f98;font-weight:500;font-size:12px}
+.mk-ev{list-style:none;margin:8px 0 12px;padding:0;display:grid;gap:7px}
+.mk-ev li{display:grid;grid-template-columns:22px 1fr;column-gap:8px;font-weight:600}
+.mk-ev i{grid-row:span 2;width:20px;height:20px;border-radius:50%;background:#dff3e6;color:#1f8a4c;font-style:normal;display:grid;place-items:center;font-size:12px;font-weight:800}
+.mk-ev small{font-weight:500;color:#6b6272;font-size:12px}
+.mk-btns{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.mk-btns span{border-radius:10px;padding:10px;text-align:center;font-weight:700;font-size:13px;border:1.5px solid #8a1fa8;color:#8a1fa8;background:#fff}
+.mk-btns span+span{background:#8a1fa8;color:#fff}
+.mk-phone{position:absolute;right:28px;bottom:40px;width:min(250px,45%);background:#111;border-radius:24px;padding:12px 12px 16px;color:#111;box-shadow:0 20px 44px rgba(0,0,0,.45)}
+.mk-phone small{display:block;text-align:center;color:#aaa;font-size:11px;margin-bottom:8px}
+.mk-phone p{margin:0;background:#e5e5ea;border-radius:16px 16px 16px 4px;padding:10px 12px;font-size:13px;line-height:1.35}
+.post__body h2{font-size:clamp(26px,3vw,32px);margin:40px 0 14px}
+.post__body p,.post__body li{font-size:17px;line-height:1.7;color:#3b352f}
+.post__body p+p{margin-top:14px}
+.post__body ul,.post__body ol{margin:14px 0 0;padding-left:24px}
+.post__body li{margin-bottom:8px}
+.post__body strong{color:var(--text)}
+.post__note{margin-top:36px!important;padding:16px 18px;border-left:3px solid var(--accent);background:var(--surface-2);border-radius:0 10px 10px 0;font-size:15px!important}
+.post__cta{margin-top:56px;padding:36px;background:var(--surface);border:1px solid var(--border);border-radius:16px}
+.post__cta h2{font-size:30px}
+.post__cta p{margin-top:10px;color:var(--muted)}
+.post__ctas{display:flex;flex-wrap:wrap;gap:12px;margin-top:22px}
+.post__back{margin-top:36px}
+.post__back a{color:var(--red);font-weight:600;text-decoration:none}
+@media(max-width:700px){.blog{padding-top:96px}.post__shot{padding:20px 16px 40px}.mk-phone{position:relative;right:auto;bottom:auto;width:auto;margin:16px 0 0}.post__shot figcaption{left:16px}}
