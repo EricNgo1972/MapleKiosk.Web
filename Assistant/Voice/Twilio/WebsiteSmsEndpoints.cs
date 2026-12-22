@@ -170,8 +170,8 @@ public static class WebsiteSmsEndpoints
                 {
                     // A tool still working after a second and a half: tell them to hold on, by text, once.
                     var held = new Func<Task>(() => SendAsync(to, from, HoldText, Logger, ct, SmsKind.Hold));
-                    AIFunction Hold(AIFunction f) => new HoldingFunction(f, held, HoldAfter);
-                    options.Tools = [ContactTool.For(id, "fr", Page), Hold(MessageTool.For(id, "fr", Page)), Hold(DemoTool.For(id, "qc", "SMS", from)),
+                    AIFunction Hold(AIFunction f) => new HoldingFunction(new LoggedFunction(f, Chats, id), held, HoldAfter);
+                    options.Tools = [new LoggedFunction(ContactTool.For(id, "fr", Page), Chats, id), Hold(MessageTool.For(id, "fr", Page)), Hold(DemoTool.For(id, "qc", "SMS", from)),
                         Hold(OrderTool.For(id, "qc", OrderTool.Channel.Sms, from, to)), Hold(PersonTool.For(id, OrderTool.Channel.Sms, from, to))];
                     client = new ChatClientBuilder(client).UseFunctionInvocation(configure: f => f.MaximumIterationsPerRequest = 2).Build();
                 }

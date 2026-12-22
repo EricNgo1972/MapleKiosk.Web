@@ -14,6 +14,8 @@ namespace MapleKiosk.Web.Assistant.Voice;
 ///   <item><c>GET /twilio/voice/stream/{ticket}</c> — the media socket Twilio dials next, gated by a
 ///   single-use ticket the webhook minted two minutes before at most.</item>
 ///   <item><c>POST /twilio/voice/status</c> — call-status callback, logged. Signature-checked.</item>
+///   <item><c>POST /twilio/voice/transfer/screen</c> and <c>/done</c> — a call put through to the staff phone
+///   (call_person): "press 1 to take the call", then the apology when nobody did. Signature-checked.</item>
 ///   <item><c>POST /twilio/voice/fallback</c> — the backup webhook: a fixed apology, no dependencies.</item>
 /// </list>
 /// The number is wired by hand in the Twilio console (steps on /admin/assistant); see <see cref="PhoneHookup"/>.
@@ -41,6 +43,8 @@ public static class WebsitePhoneEndpoints
         // throws the IResult away — Twilio would get an empty 200 and dead air.
         endpoints.MapPost(PhoneHookup.IncomingRoute, (Delegate)IncomingAsync).AllowAnonymous().DisableAntiforgery();
         endpoints.MapPost(PhoneHookup.StatusRoute, (Delegate)StatusAsync).AllowAnonymous().DisableAntiforgery();
+        endpoints.MapPost(PhoneHookup.TransferScreenRoute, (Delegate)TransferScreenAsync).AllowAnonymous().DisableAntiforgery();
+        endpoints.MapPost(PhoneHookup.TransferDoneRoute, (Delegate)TransferDoneAsync).AllowAnonymous().DisableAntiforgery();
         endpoints.MapPost(PhoneHookup.FallbackRoute, () => Twiml(TwilioTwiml.SayAndHangUp(Unavailable)))
             .AllowAnonymous().DisableAntiforgery();
         endpoints.Map($"{PhoneHookup.StreamRoute}/{{ticket}}", (Func<HttpContext, string, Task<IResult>>)StreamAsync)
@@ -109,6 +113,39 @@ public static class WebsitePhoneEndpoints
             form["CallSid"].ToString(), form["CallStatus"].ToString(),
             form.TryGetValue("CallDuration", out var d) && !string.IsNullOrEmpty(d) ? $" after {d}s" : "");
         return Twiml(TwilioTwiml.Empty);
+    }
+
+    /// <summary>The staff phone answered a transfer: ask for a key. Twilio asks here again with the key, and an
+    /// empty answer connects the caller.</summary>
+    private static async Task<IResult> TransferScreenAsync(HttpContext context)
+    {
+        var verdict = await VerifySignatureAsync(context, Logger(context.RequestServices));
+        if (verdict is not null) return verdict;
+
+        var form = await context.Request.ReadFormAsync(context.RequestAborted);
+        return Twiml(string.IsNullOrEmpty(form["Digits"].ToString()) ? TwilioApi.ScreenTwiml : TwilioTwiml.Empty);
+    }
+
+    /// <summary>The transfer is over. They talked: hang up. Nobody took it: text the staff phone that the call was
+    /// missed, and tell the caller sorry, Eric has the message and will call back.</summary>
+    private static async Task<IResult> TransferDoneAsync(HttpContext context)
+    {
+        var logger = Logger(context.RequestServices);
+
+        var verdict = await VerifySignatureAsync(context, logger);
+        if (verdict is not null) return verdict;
+
+        var form = await context.Request.ReadFormAsync(context.RequestAborted);
+        var (status, bridged) = (form["DialCallStatus"].ToString(), form["DialBridged"].ToString());
+        logger.LogInformation("Voice/phone: transfer of call {CallSid} ended — {Status}, bridged {Bridged}.",
+            form["CallSid"].ToString(), status, bridged);
+        if (TwilioApi.Connected(status, bridged)) return Twiml(TwilioTwiml.SayAndHangUp([]));
+
+        // Not waited for: call_person already texted and emailed the details before the phone rang.
+        var caller = GuestNumber(form["From"].ToString(), form["To"].ToString());
+        StaffAlert.Queue($"MISSED CALL from {caller ?? "a hidden number"}: they asked to talk to you. Please call them back.",
+            "/chats", null, "", null, logger);
+        return Twiml(TwilioApi.MissedTwiml(context.Request.Query["lang"].ToString()));
     }
 
     // ── The socket ──────────────────────────────────────────────────────────────────────────────────

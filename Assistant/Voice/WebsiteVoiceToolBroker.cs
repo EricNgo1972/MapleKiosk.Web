@@ -79,7 +79,7 @@ internal sealed class WebsiteVoiceToolBroker : IVoiceToolBroker
 
 internal sealed class WebsiteVoiceToolBrokerFactory(
     DemoRequestTool demo, OrderTool order, CustomerMessageTool message, GuestContactTool contact, PersonCallTool person,
-    ILoggerFactory loggers)
+    ChatLog chats, ILoggerFactory loggers)
     : IVoiceToolBrokerFactory
 {
     public Task<IVoiceToolBroker> CreateAsync(VoiceSessionContext? context = null, CancellationToken ct = default)
@@ -92,7 +92,7 @@ internal sealed class WebsiteVoiceToolBrokerFactory(
         var lang = context.Get(WebsiteVoiceToolBroker.LangKey) ?? "en";
         var phone = context.IsPhoneCall;
         var page = phone ? "phone" : "/voice-test";
-        return Task.FromResult<IVoiceToolBroker>(new WebsiteVoiceToolBroker(
+        return Task.FromResult<IVoiceToolBroker>(new WebsiteVoiceToolBroker(LoggedFunction.All(chats, id,
         [
             demo.For(id, lang, phone ? "phone call" : "voice (browser)", context.Phone),
             order.For(id, lang, phone ? OrderTool.Channel.PhoneCall : OrderTool.Channel.BrowserVoice,
@@ -101,6 +101,6 @@ internal sealed class WebsiteVoiceToolBrokerFactory(
             contact.For(id, lang, page),
             person.For(id, phone ? OrderTool.Channel.PhoneCall : OrderTool.Channel.BrowserVoice, context.Phone,
                 context.Get(WebsiteVoiceToolBroker.LineKey), phone ? context.Get(VoiceSessionContext.CallSidKey) : null, lang),
-        ], logger));
+        ]), logger));
     }
 }

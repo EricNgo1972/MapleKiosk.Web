@@ -12,7 +12,8 @@ namespace MapleKiosk.Web.Assistant;
 /// <list type="bullet">
 ///   <item>On a phone call: the call itself is put through to the staff phone (Twilio redirect → &lt;Dial&gt;)
 ///   a few seconds after the tool returns. The line tells the caller to hold, in their language, and they hear
-///   ringing until someone answers. No answer in 25 s: the line apologises, says the team will call back, and hangs up.</item>
+///   ringing until someone answers. The person presses 1 to take it. Nobody does: the line
+///   apologises, says Eric has a message and will call back soon, and hangs up; the staff phone gets a "missed call" text.</item>
 ///   <item>On the chat, SMS or browser voice: the staff phone is rung from MapleKiosk's number with a spoken
 ///   note (who, why, their number) and texted the same, so the person can call the guest straight back.</item>
 /// </list>
@@ -109,7 +110,7 @@ public sealed class PersonCallTool
             });
             _logger.LogInformation("Assistant: putting call {CallSid} (conversation {Id}) through to the staff phone.", sid, id);
             return "Putting them through now. The line itself tells them to hold while it transfers the call, so say nothing " +
-                   "more — stop talking now. If nobody answers, the line tells them the team will call back.";
+                   "more — stop talking now. If nobody answers, the line tells them Eric has a message and will call back soon.";
         }
 
         var spoken = $"Hello, this is the MapleKiosk assistant. {who} on the {where} wants to talk to a person"

@@ -75,12 +75,28 @@
             </dl>
 
             <div class="cht-log">
-                @foreach (var m in _lines)
+                @* The lines and the tools the assistant called, in the order they happened (a chat records its
+                   lines after the reply, a call at hang-up, so the file order alone isn't the time order). *@
+                @foreach (var item in Timeline())
                 {
-                    <div class="cht-line cht-line--@(m.Role == "user" ? "me" : "bot")">
-                        <div class="cht-b">@m.Text</div>
-                        <small>@m.At.ToLocalTime().ToString("MMM d, h:mm tt")@(m.Role == "user" && m.Page is { } pg ? $" · {pg}" : "")</small>
-                    </div>
+                    if (item is ChatLine m)
+                    {
+                        <div class="cht-line cht-line--@(m.Role == "user" ? "me" : "bot")">
+                            <div class="cht-b">@m.Text</div>
+                            <small>@m.At.ToLocalTime().ToString("MMM d, h:mm tt")@(m.Role == "user" && m.Page is { } pg ? $" · {pg}" : "")</small>
+                        </div>
+                    }
+                    else if (item is ChatToolCall t)
+                    {
+                        <div class="cht-tool @(t.Failed ? "cht-tool--failed" : null)">
+                            <p class="cht-tool__head"><span aria-hidden="true">⚙</span> <code>@t.Name</code>@(t.Failed ? " · failed" : "") <small>@t.At.ToLocalTime().ToString("h:mm:ss tt")</small></p>
+                            @if (t.Arguments.Length > 0)
+                            {
+                                <p class="cht-tool__args">@t.Arguments</p>
+                            }
+                            <p class="cht-tool__result">→ @t.Result</p>
+                        </div>
+                    }
                 }
             </div>
         }
@@ -95,6 +111,13 @@
 
     private ChatConversation? _conv;
     private List<ChatLine> _lines = new();
+    private List<ChatToolCall> _tools = new();
+
+    private IEnumerable<object> Timeline() =>
+        _lines.Select(l => (At: l.At, Item: (object)l))
+            .Concat(_tools.Select(t => (At: t.At, Item: (object)t)))
+            .OrderBy(x => x.At) // stable: lines saved together keep their order
+            .Select(x => x.Item);
     private bool _loading = true;
     private PeriodicTimer? _timer;
     private readonly CancellationTokenSource _cts = new();
@@ -132,7 +155,11 @@
         try
         {
             _conv = await Log.GetAsync(Id) ?? _conv;
-            if (_conv is not null) _lines = await Log.MessagesAsync(Id, ct);
+            if (_conv is not null)
+            {
+                _lines = await Log.MessagesAsync(Id, ct);
+                _tools = await Log.ToolCallsAsync(Id, ct);
+            }
         }
         catch { /* keep what's shown; a storage hiccup shouldn't blank the page */ }
     }

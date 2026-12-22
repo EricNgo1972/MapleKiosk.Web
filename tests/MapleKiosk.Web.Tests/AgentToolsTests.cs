@@ -152,8 +152,40 @@ public sealed class PersonAndSummaryTests
     public void The_transfer_dials_the_staff_phone_from_the_line()
     {
         var twiml = TwilioApi.DialTwiml("+14187173979", "+15145550000");
-        Assert.Contains("<Dial callerId=\"+15145550000\" timeout=\"25\" ringTone=\"us\">+14187173979</Dial>", twiml);
-        Assert.EndsWith("<Hangup/></Response>", twiml);
+        Assert.Contains("<Dial callerId=\"+15145550000\" timeout=\"25\"", twiml);
+        Assert.Contains(PhoneHookup.TransferDoneRoute, twiml);
+        Assert.Contains(PhoneHookup.TransferScreenRoute + "\">+14187173979</Number></Dial>", twiml);
+        System.Xml.Linq.XDocument.Parse(twiml);
+    }
+
+    [Theory]
+    [InlineData("completed", "true", true)]
+    [InlineData("completed", "false", false)] // voicemail, or no key pressed
+    [InlineData("no-answer", "false", false)]
+    [InlineData("busy", "", false)]
+    [InlineData("failed", null, false)]
+    public void Only_a_bridged_transfer_counts_as_answered(string status, string? bridged, bool connected) =>
+        Assert.Equal(connected, TwilioApi.Connected(status, bridged));
+
+    [Theory]
+    [InlineData("en", "He will call you back soon")]
+    [InlineData("fr", "Il vous rappellera bientôt")]
+    [InlineData("vi", "Anh ấy sẽ gọi lại sớm")]
+    [InlineData("ru", "Он скоро вам перезвонит")]
+    [InlineData("qc", "He will call you back soon")]
+    public void A_missed_transfer_apologises_and_promises_a_call_back(string lang, string expected)
+    {
+        var twiml = TwilioApi.MissedTwiml(lang);
+        Assert.Contains(expected, twiml);
+        Assert.Equal(lang is "fr" or "qc", twiml.Contains("Je lui ai déjà envoyé un message"));
+        System.Xml.Linq.XDocument.Parse(twiml);
+    }
+
+    [Fact]
+    public void Taking_a_transfer_needs_a_key()
+    {
+        Assert.Contains("<Gather", TwilioApi.ScreenTwiml);
+        Assert.EndsWith("<Hangup/></Response>", TwilioApi.ScreenTwiml);
     }
 
     [Theory]
@@ -209,7 +241,7 @@ public sealed class PersonAndSummaryTests
     public void The_greeting_from_setup_wins()
     {
         var persona = new MapleKioskVoicePersona(MapleKioskVoicePersona.Bilingual, phone: true, greeting: PhoneHookup.DefaultGreeting);
-        Assert.Equal("Bonjour, Hi. This is Lisa from MapleKiosk, how can I help you today?",
+        Assert.Equal("Bonjour, Hi, Xin chào. I am Lisa from MapleKiosk, how can I help you today?",
             persona.GreetingFor(VoiceToolAudience.Customer, "MapleKiosk"));
     }
 
@@ -301,7 +333,7 @@ public sealed class AgentNameTests
 
     [Fact]
     public void The_default_phone_greeting_follows_the_name() =>
-        Assert.Equal("Bonjour, Hi. This is Emma from MapleKiosk, how can I help you today?", PhoneHookup.DefaultGreetingFor("Emma"));
+        Assert.Equal("Bonjour, Hi, Xin chào. I am Emma from MapleKiosk, how can I help you today?", PhoneHookup.DefaultGreetingFor("Emma"));
 
     [Fact]
     public void The_voice_agent_uses_the_name()

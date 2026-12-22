@@ -74,6 +74,12 @@ public static class ChatChannel
 public sealed record ChatLine(string Role, string Text, DateTimeOffset At, string? Page);
 
 /// <summary>
+/// One tool the assistant called (book_demo, take_message, call_person…): what it was asked and what it answered.
+/// Kept apart from the lines, so it is shown on /chats but never fed back to a model or the summary.
+/// </summary>
+public sealed record ChatToolCall(string Name, string Arguments, string Result, DateTimeOffset At, bool Failed);
+
+/// <summary>
 /// Every website-assistant conversation (chat and voice), kept so the team can read them and follow up
 /// (/chats): one JSON file per conversation in the site's data folder, <c>{data}/chats/{id}.json</c>.
 ///
@@ -192,6 +198,14 @@ public sealed class ChatLog
             f.TakenMessages.Add(message);
         }, "a message", ct);
 
+    /// <summary>Records a tool call on the conversation (shown on /chats). False when it couldn't be written.</summary>
+    public Task<bool> RecordToolCallAsync(string id, ChatToolCall call, CancellationToken ct = default) =>
+        UpdateAsync(id, f => f.ToolCalls.Add(call), "a tool call", ct);
+
+    /// <summary>The tools called in a conversation, oldest first.</summary>
+    public async Task<List<ChatToolCall>> ToolCallsAsync(string id, CancellationToken ct = default) =>
+        (await ReadAsync(id, ct))?.ToolCalls ?? new List<ChatToolCall>();
+
     /// <summary>Conversations active in the last <paramref name="days"/> days, newest activity first.</summary>
     public Task<List<ChatConversation>> ListAsync(int days, CancellationToken ct = default)
     {
@@ -216,6 +230,7 @@ public sealed class ChatLog
         public DateTimeOffset? ContactAt { get; set; }
         public List<ChatLine> Lines { get; set; } = new();
         public List<GuestMessage> TakenMessages { get; set; } = new();
+        public List<ChatToolCall> ToolCalls { get; set; } = new();
         public string? Summary { get; set; }
     }
 

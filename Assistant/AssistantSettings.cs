@@ -43,6 +43,9 @@ public static class AssistantSettings
     /// <summary>The assistant's name when /admin/assistant sets none.</summary>
     public const string DefaultAgentName = "Lisa";
 
+    /// <summary>Who the staff phone belongs to: the name a caller hears when nobody picks up a transfer.</summary>
+    public const string StaffName = "Eric";
+
     private static string? _agentName;
     private static DateTime _agentNameAtUtc;
 

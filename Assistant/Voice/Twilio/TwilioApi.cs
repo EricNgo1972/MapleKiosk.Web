@@ -33,16 +33,42 @@ internal static class TwilioApi
     /// <summary>
     /// Put the caller through to <paramref name="person"/>: first the line tells them to hold (in <paramref name="lang"/>;
     /// French then English when it is unknown), then they hear ringing — never silence — while the person's
-    /// phone rings. If nobody answers in 25 s, apologise (French and English: MapleKiosk is in Quebec) and hang up.
-    /// The person sees MapleKiosk's number, so they know it's a transfer.
+    /// phone rings (25 s). The person hears <see cref="ScreenTwiml"/> and presses a key to take the call, so a
+    /// voicemail that picks up never gets the caller. How it ended goes to <see cref="PhoneHookup.TransferDoneRoute"/>,
+    /// which apologises when nobody took it. The person sees MapleKiosk's number, so they know it's a transfer.
     /// </summary>
     public static string DialTwiml(string person, string line, string? lang = null) =>
         "<?xml version=\"1.0\" encoding=\"UTF-8\"?><Response>"
         + HoldTwiml(lang)
-        + $"<Dial callerId=\"{SecurityElement.Escape(line)}\" timeout=\"25\" ringTone=\"us\">{SecurityElement.Escape(person)}</Dial>"
-        + "<Say language=\"fr-CA\">Désolé, personne n'est disponible pour le moment. Nous vous rappellerons très bientôt.</Say>"
-        + "<Say language=\"en-US\">Sorry, nobody is available right now. We will call you back very soon. Goodbye.</Say>"
-        + "<Hangup/></Response>";
+        + $"<Dial callerId=\"{SecurityElement.Escape(line)}\" timeout=\"25\" ringTone=\"us\" answerOnBridge=\"true\" "
+        + $"method=\"POST\" action=\"{SecurityElement.Escape(PhoneHookup.TransferDoneUrl(lang))}\">"
+        + $"<Number method=\"POST\" url=\"{SecurityElement.Escape(PhoneHookup.TransferScreenUrl)}\">{SecurityElement.Escape(person)}</Number></Dial>"
+        + "</Response>";
+
+    /// <summary>What the staff phone hears on answering a transfer, before the caller is connected: no key, no caller.</summary>
+    public static string ScreenTwiml =>
+        "<?xml version=\"1.0\" encoding=\"UTF-8\"?><Response><Gather numDigits=\"1\" timeout=\"6\">"
+        + "<Say language=\"en-US\">MapleKiosk customer on the line. Press 1 to take the call.</Say><Pause length=\"2\"/>"
+        + "<Say language=\"en-US\">Press 1 to take the call.</Say></Gather><Hangup/></Response>";
+
+    /// <summary>Whether the person really talked to the caller: answered AND connected (a voicemail or an unanswered
+    /// <see cref="ScreenTwiml"/> is answered but never bridged).</summary>
+    internal static bool Connected(string? dialStatus, string? bridged) =>
+        dialStatus is "completed" or "answered" && !string.Equals(bridged, "false", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Nobody took the transfer: sorry, a message was sent to Eric, he will call back soon — in the caller's
+    /// language (French then English when unknown) — then hang up.</summary>
+    internal static string MissedTwiml(string? lang)
+    {
+        const string who = AssistantSettings.StaffName;
+        const string fr = "<Say language=\"fr-CA\">Désolée, " + who + " ne peut pas répondre pour le moment. Je lui ai déjà envoyé un message. Il vous rappellera bientôt. Merci, au revoir.</Say>";
+        const string en = "<Say language=\"en-US\">I'm sorry, " + who + " can't pick up the phone right now. I have already sent him a message. He will call you back soon. Thank you, goodbye.</Say>";
+        const string vi = "<Say voice=\"Google.vi-VN-Standard-A\" language=\"vi-VN\">Xin lỗi anh chị, hiện tại anh " + who + " không nghe máy được. Em đã gửi tin nhắn cho anh " + who + " rồi. Anh ấy sẽ gọi lại sớm. Cảm ơn anh chị, xin chào.</Say>";
+        const string ru = "<Say voice=\"Google.ru-RU-Standard-A\" language=\"ru-RU\">Извините, Эрик сейчас не может ответить. Я уже отправила ему сообщение. Он скоро вам перезвонит. Спасибо, до свидания.</Say>";
+        return "<?xml version=\"1.0\" encoding=\"UTF-8\"?><Response>"
+            + lang switch { "en" => en, "fr" => fr, "vi" => vi, "ru" => ru, _ => fr + en }
+            + "<Hangup/></Response>";
+    }
 
     private const string HoldFr = "<Say language=\"fr-CA\">Un instant, s'il vous plaît. Je transfère votre appel.</Say>";
     private const string HoldEn = "<Say language=\"en-US\">Please wait a moment. I'm transferring your call.</Say>";

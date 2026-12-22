@@ -121,8 +121,8 @@ public static class AssistantEndpoints
             var options = new ChatOptions { MaxOutputTokens = MaxReplyTokens };
             if (client is not StubChatClient)
             {
-                options.Tools = [contactTool.For(id, lang, page), messageTool.For(id, lang, page), demoTool.For(id, lang, "website chat"),
-                    orderTool.For(id, lang, OrderTool.Channel.Chat), personTool.For(id, OrderTool.Channel.Chat)];
+                options.Tools = [.. LoggedFunction.All(chats, id, [contactTool.For(id, lang, page), messageTool.For(id, lang, page),
+                    demoTool.For(id, lang, "website chat"), orderTool.For(id, lang, OrderTool.Channel.Chat), personTool.For(id, OrderTool.Channel.Chat)])];
                 client = new ChatClientBuilder(client).UseFunctionInvocation(configure: f => f.MaximumIterationsPerRequest = 3).Build();
             }
             var response = await client.GetResponseAsync(messages, options, ct);

@@ -20,10 +20,17 @@ public static class PhoneHookup
     public const string StatusRoute = "/twilio/voice/status";
     public const string StreamRoute = "/twilio/voice/stream";
 
+    /// <summary>Asked by Twilio when the staff phone answers a transfer, and when the transfer ends.</summary>
+    public const string TransferScreenRoute = "/twilio/voice/transfer/screen";
+    public const string TransferDoneRoute = "/twilio/voice/transfer/done";
+
     /// <summary>The webhooks are always the public site's: that is where Twilio can reach.</summary>
     public static string IncomingUrl => SiteHost.Root.TrimEnd('/') + IncomingRoute;
     public static string FallbackUrl => SiteHost.Root.TrimEnd('/') + FallbackRoute;
     public static string StatusUrl => SiteHost.Root.TrimEnd('/') + StatusRoute;
+    public static string TransferScreenUrl => SiteHost.Root.TrimEnd('/') + TransferScreenRoute;
+    public static string TransferDoneUrl(string? lang) =>
+        SiteHost.Root.TrimEnd('/') + TransferDoneRoute + (string.IsNullOrEmpty(lang) ? "" : "?lang=" + Uri.EscapeDataString(lang));
 
     /// <summary>Bilingual first: MapleKiosk is in Quebec, so a call opens "Bonjour, hi!" unless set otherwise.</summary>
     public static readonly string[] Languages = { MapleKioskVoicePersona.Bilingual, "fr", "en", "vi", "ru" };
@@ -39,8 +46,8 @@ public static class PhoneHookup
     public static Task SaveLanguageAsync(string lang) =>
         KeyValueTable.WriteAsync(Partition, "PhoneLanguage", Languages.Contains(lang) ? lang : DefaultLanguage);
 
-    /// <summary>What a phone call opens with when /admin/assistant sets nothing: Quebec, French first.</summary>
-    public const string DefaultGreeting = "Bonjour, Hi. This is Lisa from MapleKiosk, how can I help you today?";
+    /// <summary>What a phone call opens with when /admin/assistant sets nothing: French first (Quebec), then English and Vietnamese (many callers own nail salons).</summary>
+    public const string DefaultGreeting = "Bonjour, Hi, Xin chào. I am Lisa from MapleKiosk, how can I help you today?";
 
     /// <summary>The default greeting with the assistant's name in it.</summary>
     public static string DefaultGreetingFor(string agentName) => AssistantSettings.Named(DefaultGreeting, agentName);

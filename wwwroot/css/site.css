@@ -1440,6 +1440,15 @@ button.sh-item__info[aria-expanded="true"] .sh-item__chev{transform:translateY(1
 .cht-line--bot .cht-b{background:var(--surface);border:1px solid var(--border)}
 .cht-line--me .cht-b{background:var(--red);color:#fff}
 .cht-line small{margin-top:3px;font-size:11px;color:var(--muted)}
+.cht-tool{align-self:stretch;margin:0 6%;padding:8px 12px;border-radius:10px;border:1px dashed var(--border);background:var(--surface);font-size:12.5px;line-height:1.45;color:var(--muted);overflow-wrap:anywhere}
+.cht-tool p{margin:0}
+.cht-tool__head{color:var(--text)}
+.cht-tool__head code{font-weight:700;font-size:12.5px}
+.cht-tool__head small{margin-left:6px;font-size:11px;color:var(--muted)}
+.cht-tool__args{margin-top:2px}
+.cht-tool__result{margin-top:2px;white-space:pre-wrap}
+.cht-tool--failed{border-color:var(--red)}
+.cht-tool--failed .cht-tool__head{color:var(--red)}
 .cht-hr{border:0;border-top:1px solid var(--border);margin:4px 0}
 .cht-test{justify-content:space-between;align-items:center;margin-top:0}
 .cht-test .adm-banner{margin:0;flex:1}

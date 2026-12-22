@@ -47,6 +47,39 @@ public sealed class CustomerMessageTests : IDisposable
     }
 
     [Fact]
+    public async Task Tool_calls_are_kept_apart_from_the_lines()
+    {
+        var id = ChatLog.IdFor(null);
+        var log = NewLog();
+        var tool = new LoggedFunction(Microsoft.Extensions.AI.AIFunctionFactory.Create(
+            (string name, string? phone) => $"Saved {name}.", "save_guest_contact"), log, id);
+
+        var result = await tool.InvokeAsync(new() { ["name"] = "Lan", ["phone"] = null });
+
+        Assert.Equal("Saved Lan.", LoggedFunction.Text(result));
+        var call = Assert.Single(await NewLog().ToolCallsAsync(id));
+        Assert.Equal("save_guest_contact", call.Name);
+        Assert.Equal("name: Lan", call.Arguments);
+        Assert.Equal("Saved Lan.", call.Result);
+        Assert.False(call.Failed);
+        Assert.Empty(await log.MessagesAsync(id)); // never fed back to a model
+    }
+
+    [Fact]
+    public async Task A_failing_tool_is_recorded_and_still_throws()
+    {
+        var id = ChatLog.IdFor(null);
+        var log = NewLog();
+        var tool = new LoggedFunction(Microsoft.Extensions.AI.AIFunctionFactory.Create(
+            new Func<string>(() => throw new InvalidOperationException("boom")), "book_demo"), log, id);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => tool.InvokeAsync(new()).AsTask());
+        var call = Assert.Single(await log.ToolCallsAsync(id));
+        Assert.True(call.Failed);
+        Assert.Contains("boom", call.Result);
+    }
+
+    [Fact]
     public async Task A_message_keeps_the_interest_of_an_earlier_lead()
     {
         var id = ChatLog.IdFor(null);
