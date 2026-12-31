@@ -1,0 +1,130 @@
+@page "/blog/card-disputes-nail-salons"
+@inject NavigationManager Nav
+
+@* Blog post: MapleSPA's Anti-Dispute feature (spc-maplekiosk docs/anti-dispute-plan.md). Every claim here is
+   something the feature does; no figures from outside, no customer quotes. The screens are drawn in HTML. *@
+
+<PageTitle>@Post.Title — MapleKiosk</PageTitle>
+<HeadContent>
+    <meta name="description" content="@Post.Summary" />
+    <meta property="og:type" content="article" />
+    <meta property="og:title" content="@Post.Title" />
+    <meta property="og:description" content="@Post.Summary" />
+    <meta property="og:url" content="@Nav.Uri" />
+    <meta property="og:image" content="@(Nav.BaseUri)img/blog/card-disputes.png" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <script type="application/ld+json">@((MarkupString)Schema())</script>
+</HeadContent>
+
+<NavBar />
+
+<main class="blog post">
+    <nav class="crumbs" aria-label="Breadcrumb">
+        <div class="container">
+            <a href="/">Home</a><span aria-hidden="true">›</span><a href="/blog">Blog</a><span aria-hidden="true">›</span><span aria-current="page">Card disputes</span>
+        </div>
+    </nav>
+
+    <div class="container post__wrap">
+        <header class="post__head">
+            <span class="blog-card__meta"><a href="/@Post.ProductSlug">@Post.Product</a> · @Post.Published.ToString("MMMM d, yyyy") · @Post.ReadMinutes min read</span>
+            <h1>@Post.Title</h1>
+            <p class="post__lede">She got her full set, smiled, and paid by card. Three weeks later her bank took the money back: a chargeback. You can answer it, but only with proof, and only before the bank's deadline.</p>
+        </header>
+
+        <figure class="post__shot" aria-label="The Disputes screen in MapleSPA">
+            <div class="mk-tab">
+                <div class="mk-scr">
+                    <div class="mk-top"><b>Ticket 1207-012 · Emily T.</b><span class="mk-pill">Open</span></div>
+                    <div class="mk-due">Answer by Sat, Dec 19 · 2 days left</div>
+                    <div class="mk-file">chargeback-notice.pdf <span>Dec 17</span></div>
+                    <b>Evidence for this claim</b>
+                    <ul class="mk-ev">
+                        <li><i>✓</i>Policy accepted<small>Shown above her signature</small></li>
+                        <li><i>✓</i>Photos of the work<small>Taken by her tech at the chair</small></li>
+                        <li><i>✓</i>Happy with the service<small>She tapped “Yes” at checkout</small></li>
+                        <li><i>✓</i>Itemized receipt<small>Services, times, card read by chip</small></li>
+                    </ul>
+                    <div class="mk-btns"><span>Evidence pack (PDF)</span><span>I sent the evidence</span></div>
+                </div>
+            </div>
+            <div class="mk-phone">
+                <small>Text message · 9:00 AM</small>
+                <p>Your salon: the card dispute on ticket 1207-012 must be answered by Dec 19. Days left: 2.</p>
+            </div>
+            <figcaption>The Disputes screen and the reminder text. Sample guest and ticket.</figcaption>
+        </figure>
+
+        <article class="post__body">
+            <h2>What the bank wants to see</h2>
+            <p>When a guest disputes a card payment, her bank takes the money from your deposit first and asks questions after. Your card processor sends you a letter with a reason code, such as “not as described” or “doesn't recognize the charge”, and a date to answer by. To win it back you have to show that:</p>
+            <ul>
+                <li>the service was done, and done the way she asked;</li>
+                <li>she agreed to your salon's policy and to the price;</li>
+                <li>she was the one paying, with her card in her hand.</li>
+            </ul>
+            <p>Most salons lose because the proof doesn't exist by the time the letter arrives. Nobody took a photo, the signature was on a terminal, and the tech doesn't remember a Tuesday three weeks ago. Miss the deadline and the dispute is lost, and most processors charge you a fee on top.</p>
+
+            <h2>Collect the proof at checkout</h2>
+            <p>MapleSPA's Anti-Dispute feature collects the proof while the guest is still at the counter, without slowing down checkout:</p>
+            <ul>
+                <li><strong>Your policy above her signature.</strong> She signs on the guest screen, under your own wording.</li>
+                <li><strong>“Happy with your service?”</strong> She answers on the same screen. If she taps “Not quite”, every turn board in the salon alerts your staff while she's still there to talk to.</li>
+                <li><strong>A receipt that says it all.</strong> Each service, its tech, start and end times, your policy line, and how her card was read: chip, tap or keyed in.</li>
+                <li><strong>Photos of the finished work.</strong> The tech takes them at the chair, and they're saved on the ticket.</li>
+            </ul>
+
+            <h2>Keep everything on the ticket</h2>
+            <p>Each ticket shows a checklist of the proof it has and what's missing. If a dispute comes, one tap makes the <strong>evidence pack</strong>: a PDF with the transaction, the itemized receipt, the service times, the policy, her signature and the photos, ready to upload or email to your processor.</p>
+            <p>A guest who has disputed before is marked “Disputed before” at check-in and at checkout, so the desk knows before the next visit. Only the owner and managers see the dispute itself.</p>
+
+            <h2>Answer the letter before the deadline</h2>
+            <p>When the processor's letter comes, the owner or a manager opens <strong>Disputes</strong>:</p>
+            <ol>
+                <li>Find the sale by its ticket number, or by the date, amount and authorization code printed on the letter.</li>
+                <li>Enter the reason code. MapleSPA shows which evidence answers that claim.</li>
+                <li>Keep a photo or the PDF of the letter with the dispute.</li>
+                <li>Send the evidence pack and tap “I sent the evidence”.</li>
+            </ol>
+            <p>Until it's answered, the owner and managers get a text <strong>7, 3 and 1 days</strong> before the due date, and on the day. When the processor decides, record whether you won or lost. A monthly report shows how many card sales were disputed and how many you won back.</p>
+
+            <h2>It works with your card processor</h2>
+            <p>Disputes are entered from the processor's letter, so it doesn't matter which processor you use. The evidence pack is a standard PDF. Anti-Dispute is off until you turn it on, and each part can be turned on separately: the checkout question, the signature, the guest flag, the dispute tracking.</p>
+
+            <p class="post__note">No software can stop a guest from calling her bank, and the bank decides each case under the card networks' rules. What you can control is having the proof ready and answering on time.</p>
+        </article>
+
+        <aside class="post__cta">
+            <h2>See it on a real salon screen</h2>
+            <p>Book a 15-minute demo of MapleSPA, or try the sample salon yourself.</p>
+            <div class="post__ctas">
+                <a class="btn btn-primary" href="javascript:void(0)" data-open-trial>Book a demo</a>
+                <a class="btn btn-ghost" href="https://nails.maplekiosk.ca" target="_blank" rel="noopener">Try the sample salon</a>
+                <a class="btn btn-ghost" href="/nails">About MapleSPA</a>
+            </div>
+        </aside>
+
+        <p class="post__back"><a href="/blog">← All articles</a></p>
+    </div>
+</main>
+
+<TrialForm Culture="en" />
+<Footer />
+<MobileCta />
+
+@code {
+    private static readonly BlogPost Post = BlogPosts.Get("card-disputes-nail-salons");
+
+    private string Schema() => System.Text.Json.JsonSerializer.Serialize(new Dictionary<string, object>
+    {
+        ["@context"] = "https://schema.org",
+        ["@type"] = "BlogPosting",
+        ["headline"] = Post.Title,
+        ["description"] = Post.Summary,
+        ["datePublished"] = Post.Published.ToString("yyyy-MM-dd"),
+        ["image"] = Nav.BaseUri + "img/blog/card-disputes.png",
+        ["mainEntityOfPage"] = Nav.Uri,
+        ["author"] = new Dictionary<string, object> { ["@type"] = "Organization", ["name"] = "MapleKiosk" },
+        ["publisher"] = new Dictionary<string, object> { ["@type"] = "Organization", ["name"] = "MapleKiosk" },
+    });
+}

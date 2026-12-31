@@ -1,0 +1,42 @@
+@page "/blog"
+@inject NavigationManager Nav
+
+@* The blog: articles for owners, in English. Each post is its own page (Components/Pages/Blog); this list
+   comes from BlogPosts.All. *@
+
+<PageTitle>Blog — MapleKiosk</PageTitle>
+<HeadContent>
+    <meta name="description" content="Articles for coffee shop, restaurant, nail salon and garage owners: running the business, getting paid, and what MapleKiosk does about it." />
+    <meta property="og:title" content="MapleKiosk blog" />
+    <meta property="og:url" content="@Nav.Uri" />
+</HeadContent>
+
+<NavBar />
+
+<main class="blog">
+    <Breadcrumbs Current="Blog" />
+    <div class="container">
+        <header class="blog__head">
+            <h1>Blog</h1>
+            <p>For owners of coffee shops, restaurants, nail salons and garages: running the business, getting paid, and how our software helps.</p>
+        </header>
+
+        <ul class="blog__list">
+            @foreach (var p in BlogPosts.All)
+            {
+                <li class="blog-card">
+                    <a href="/blog/@p.Slug">
+                        <span class="blog-card__meta">@p.Product · @p.Published.ToString("MMMM d, yyyy") · @p.ReadMinutes min read</span>
+                        <h2>@p.Title</h2>
+                        <p>@p.Summary</p>
+                        <span class="blog-card__more">Read the article <span aria-hidden="true">→</span></span>
+                    </a>
+                </li>
+            }
+        </ul>
+    </div>
+</main>
+
+<TrialForm Culture="en" />
+<Footer />
+<MobileCta />
