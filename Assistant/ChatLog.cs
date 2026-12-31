@@ -9,11 +9,22 @@ public sealed record GuestContact(string Name, string? Phone, string? Email, str
 /// <summary>A message a customer asked the assistant to pass to the person in charge.</summary>
 public sealed record GuestMessage(string Topic, bool Urgent, string Text, DateTimeOffset At);
 
+/// <summary>
+/// A reply the team (its agent, over /mcp) sent to a message: by "email" or "sms", to where, who sent it, and why it
+/// failed (null = sent). Kept apart from the lines, so it is never fed back to a model as the assistant's own words.
+/// </summary>
+public sealed record GuestReply(string Channel, string To, string Text, DateTimeOffset At, string By, string? Error);
+
 /// <summary>One conversation with the website assistant, as the admin list shows it.</summary>
 public sealed record ChatConversation(
     string Id, DateTimeOffset StartedAt, DateTimeOffset LastAt, string Lang, string FirstPage, string LastPage,
     int Messages, string Preview, string? Country, string? Device, GuestContact? Contact,
-    IReadOnlyList<GuestMessage> TakenMessages, string? Summary = null);
+    IReadOnlyList<GuestMessage> TakenMessages, string? Summary = null,
+    IReadOnlyList<GuestReply>? Sent = null, DateTimeOffset? HandledAt = null)
+{
+    /// <summary>Replies sent to the guest from here, oldest first.</summary>
+    public IReadOnlyList<GuestReply> Replies => Sent ?? [];
+}
 
 /// <summary>
 /// Where a conversation happened, for the tag on /chats: told apart by the device the recorder wrote
@@ -198,6 +209,14 @@ public sealed class ChatLog
             f.TakenMessages.Add(message);
         }, "a message", ct);
 
+    /// <summary>Keeps a reply sent to the guest. False when it couldn't be written.</summary>
+    public Task<bool> AddReplyAsync(string id, GuestReply reply, CancellationToken ct = default) =>
+        UpdateAsync(id, f => f.Replies.Add(reply), "a reply", ct);
+
+    /// <summary>Marks the guest's messages handled without a reply here; null undoes it.</summary>
+    public Task<bool> SetHandledAsync(string id, DateTimeOffset? at, CancellationToken ct = default) =>
+        UpdateAsync(id, f => f.HandledAt = at, "the handled mark", ct);
+
     /// <summary>Records a tool call on the conversation (shown on /chats). False when it couldn't be written.</summary>
     public Task<bool> RecordToolCallAsync(string id, ChatToolCall call, CancellationToken ct = default) =>
         UpdateAsync(id, f => f.ToolCalls.Add(call), "a tool call", ct);
@@ -231,6 +250,8 @@ public sealed class ChatLog
         public List<ChatLine> Lines { get; set; } = new();
         public List<GuestMessage> TakenMessages { get; set; } = new();
         public List<ChatToolCall> ToolCalls { get; set; } = new();
+        public List<GuestReply> Replies { get; set; } = new();
+        public DateTimeOffset? HandledAt { get; set; }
         public string? Summary { get; set; }
     }
 
@@ -317,7 +338,9 @@ public sealed class ChatLog
             f.Device,
             f.Contact,
             f.TakenMessages,
-            f.Summary);
+            f.Summary,
+            f.Replies,
+            f.HandledAt);
     }
 
     private static string Clip(string text, int max) => text.Length <= max ? text : text[..max] + "…";

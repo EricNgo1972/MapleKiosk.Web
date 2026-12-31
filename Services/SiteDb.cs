@@ -10,7 +10,7 @@ namespace MapleKiosk.Web.Services;
 /// </summary>
 public sealed class SiteDb
 {
-    private const int SchemaVersion = 2;
+    private const int SchemaVersion = 3;
 
     private readonly string _connection;
 
@@ -65,6 +65,37 @@ public sealed class SiteDb
                 );
                 CREATE INDEX IF NOT EXISTS ix_sms_number ON sms(number, at);
                 CREATE INDEX IF NOT EXISTS ix_sms_at ON sms(at);
+                """);
+        }
+        if (version < 3)
+        {
+            // Agent sign-in for /mcp (Mcp/McpGrantStore): codes and tokens, by hash only.
+            Exec(db, """
+                CREATE TABLE IF NOT EXISTS mcp_code (
+                    code_hash       TEXT PRIMARY KEY,
+                    client_id       TEXT NOT NULL,
+                    redirect_uri    TEXT NOT NULL,
+                    code_challenge  TEXT NOT NULL,
+                    resource        TEXT NOT NULL,
+                    scope           TEXT NOT NULL,
+                    email           TEXT NOT NULL,
+                    expires_at      TEXT NOT NULL,
+                    created_at      TEXT NOT NULL
+                );
+                CREATE TABLE IF NOT EXISTS mcp_token (
+                    token_hash  TEXT PRIMARY KEY,
+                    kind        INTEGER NOT NULL,
+                    grant_id    TEXT NOT NULL,
+                    client_id   TEXT NOT NULL,
+                    email       TEXT NOT NULL,
+                    resource    TEXT NOT NULL,
+                    scope       TEXT NOT NULL,
+                    expires_at  TEXT NOT NULL,
+                    created_at  TEXT NOT NULL,
+                    used_at     TEXT,
+                    revoked_at  TEXT
+                );
+                CREATE INDEX IF NOT EXISTS ix_mcp_token_grant ON mcp_token(grant_id);
                 """);
         }
         if (version < SchemaVersion) Exec(db, $"PRAGMA user_version={SchemaVersion};");

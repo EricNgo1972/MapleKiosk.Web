@@ -1,0 +1,82 @@
+@page "/admin/agents"
+@attribute [Authorize(Roles = AppAuthValidator.AdminRole)]
+@rendermode InteractiveServer
+@using System.Security.Claims
+@using MapleKiosk.Web.Mcp
+@inject McpOAuthService OAuth
+@inject AuthenticationStateProvider Auth
+
+@* The agents connected to /mcp (read guests' messages and reply): how to connect one, and disconnecting. *@
+
+<PageTitle>Agents — MapleKiosk</PageTitle>
+
+<header class="onb-top">
+    <div class="container onb-top__inner">
+        <a href="/" class="onb-top__logo"><img src="/MapleKiosk_rectangle.png" alt="MapleKiosk" /></a>
+        <span class="adm-title"><a href="/admin" style="color:inherit;text-decoration:none">Admin</a> / Agents</span>
+    </div>
+</header>
+
+<main class="adm">
+    @((MarkupString)"<!--email_off-->")
+    <div class="container adm__wrap">
+        <h2 style="font-size:18px;margin:0 0 6px">Connect an agent</h2>
+        <p class="onb__muted" style="margin:0 0 20px">
+            In Claude, add a custom connector with the address <code>@(SiteHost.Root.TrimEnd('/') + SiteMcp.Route)</code> and sign in with your
+            team account. It can then read guests' messages and reply to them.
+        </p>
+
+        <h2 style="font-size:18px;margin:0 0 10px">Connected</h2>
+        @if (_error is not null)
+        {
+            <p class="adm-banner" role="alert">@_error</p>
+        }
+        else if (_connections is null)
+        {
+            <p class="onb__muted">Loading…</p>
+        }
+        else if (_connections.Count == 0)
+        {
+            <p class="onb__muted">No agent is connected.</p>
+        }
+        else
+        {
+            <ul class="adm-list">
+                @foreach (var c in _connections)
+                {
+                    <li @key="c.GrantId">
+                        <div class="adm-row" style="cursor:default">
+                            <span class="adm-avatar" aria-hidden="true">🔌</span>
+                            <span class="adm-row__main">
+                                <strong>@McpOAuth.ClientLabel(c.ClientId)</strong>
+                                <small>@c.Email · last signed in @c.LastActiveUtc.ToLocalTime().ToString("MMM d, h:mm tt")</small>
+                            </span>
+                            <button type="button" class="btn btn-ghost onb-small" @onclick="() => DisconnectAsync(c)">Disconnect</button>
+                        </div>
+                    </li>
+                }
+            </ul>
+        }
+    </div>
+</main>
+
+@code {
+    private IReadOnlyList<McpConnection>? _connections;
+    private string? _error;
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        try { _connections = await OAuth.ListConnectionsAsync(default); }
+        catch (Exception ex) { _error = "The connections can't be read: " + ex.Message; }
+    }
+
+    private async Task DisconnectAsync(McpConnection c)
+    {
+        var who = (await Auth.GetAuthenticationStateAsync()).User.FindFirst(ClaimTypes.Email)?.Value ?? "";
+        try { await OAuth.RevokeConnectionAsync(c.GrantId, who, default); }
+        catch (Exception ex) { _error = "It could not be disconnected: " + ex.Message; return; }
+        await LoadAsync();
+    }
+}

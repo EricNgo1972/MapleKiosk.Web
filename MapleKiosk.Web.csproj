@@ -25,6 +25,8 @@
     <!-- Website assistant (Assistant/): the same Microsoft.Extensions.AI stack as the platform's chat gateway. -->
     <PackageReference Include="Microsoft.Extensions.AI" Version="10.6.0" />
     <PackageReference Include="Microsoft.Extensions.AI.OpenAI" Version="10.6.0" />
+    <!-- /mcp (Mcp/). 1.4.2, not 2.x: 2.x needs a newer Microsoft.Extensions.AI than the assistant's 10.6. -->
+    <PackageReference Include="ModelContextProtocol.AspNetCore" Version="1.4.2" />
     <!-- Checkout (hosted in-app for now; extractable to a dedicated service later). -->
     <PackageReference Include="Stripe.net" Version="51.0.0" />
     <PackageReference Include="Net.Codecrete.QrCodeGenerator" Version="2.0.5" />

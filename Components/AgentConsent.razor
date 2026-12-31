@@ -1,0 +1,68 @@
+@using MapleKiosk.Web.Mcp
+
+@* The consent page of the agent sign-in (GET /oauth/authorize, see Mcp/McpOAuthEndpoints): a whole document rendered
+   by the endpoint, not a routed page. The form posts back to the same address. *@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="noindex" />
+    <title>Connect an agent — MapleKiosk</title>
+    <link rel="stylesheet" href="/css/site.css?v=67" />
+    <link rel="stylesheet" href="/_content/MapleShop.UI/css/mapleshop.css?v=2" />
+</head>
+<body>
+    <section class="mshop-result">
+        <div class="mshop-result__card">
+            @if (Fatal is not null)
+            {
+                <h1>Can't connect this agent</h1>
+                <p>@Fatal</p>
+            }
+            else
+            {
+                <h1>Connect @ClientName?</h1>
+                <p>It will be able to <strong>read the messages guests leave</strong> on the website, chat and phone,
+                   with their contact details, and <strong>reply to them by email or text</strong> as MapleKiosk.</p>
+                <p style="color:var(--muted);font-size:14px">
+                    <!--email_off-->Signed in as @Email<!--/email_off--><br />
+                    App: @HostOf(Request!.ClientId) · returns to @HostOf(Request.RedirectUri)
+                </p>
+                @if (IsLoopback)
+                {
+                    <p class="adm-banner">It returns to an app on this computer. Approve only if you just started this from your own agent.</p>
+                }
+                <form method="post" action="@McpOAuthEndpoints.AuthorizePath">
+                    <input type="hidden" name="@AntiforgeryField" value="@AntiforgeryToken" />
+                    <input type="hidden" name="response_type" value="@Request.ResponseType" />
+                    <input type="hidden" name="client_id" value="@Request.ClientId" />
+                    <input type="hidden" name="redirect_uri" value="@Request.RedirectUri" />
+                    <input type="hidden" name="state" value="@Request.State" />
+                    <input type="hidden" name="code_challenge" value="@Request.CodeChallenge" />
+                    <input type="hidden" name="code_challenge_method" value="@Request.CodeChallengeMethod" />
+                    <input type="hidden" name="scope" value="@Request.Scope" />
+                    <input type="hidden" name="resource" value="@Request.Resource" />
+                    <button type="submit" name="decision" value="approve" class="btn btn-primary">Approve</button>
+                    <button type="submit" name="decision" value="deny" class="btn btn-ghost">Cancel</button>
+                </form>
+                <p style="color:var(--muted);font-size:13px;margin-top:16px">You can disconnect it any time on /admin/agents.</p>
+            }
+        </div>
+    </section>
+</body>
+</html>
+
+@code {
+    [Parameter] public string? Fatal { get; set; }
+    [Parameter] public McpAuthorizeRequest? Request { get; set; }
+    [Parameter] public string? ClientName { get; set; }
+    [Parameter] public string? Email { get; set; }
+    [Parameter] public string? AntiforgeryField { get; set; }
+    [Parameter] public string? AntiforgeryToken { get; set; }
+
+    private bool IsLoopback => Uri.TryCreate(Request?.RedirectUri, UriKind.Absolute, out var u) && u.IsLoopback;
+
+    private static string HostOf(string? url) => Uri.TryCreate(url, UriKind.Absolute, out var u) ? u.Host : "";
+}

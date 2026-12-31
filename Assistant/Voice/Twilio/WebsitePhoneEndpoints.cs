@@ -67,9 +67,9 @@ public static class WebsitePhoneEndpoints
         var callSid = form["CallSid"].ToString();
         var to = form["To"].ToString();
 
-        if (string.IsNullOrWhiteSpace((await AssistantSettings.ResolveVoiceAsync()).GeminiApiKey))
+        if (await AssistantSettings.ResolveVoiceAsync() is { GeminiApiKey: "" } none)
         {
-            logger.LogError("Voice/phone: call {CallSid} refused — no Gemini API key (/admin/assistant).", callSid);
+            logger.LogError("Voice/phone: call {CallSid} refused — no Gemini API key (/admin/assistant): {Problem}", callSid, none.Problem);
             return Twiml(TwilioTwiml.SayAndHangUp(Unavailable));
         }
         // Checked here as well as at the socket so a full house is told so in words, not connected then dropped.

@@ -11,7 +11,7 @@
 @*
     The website assistant's whole setup on one page: 1. the chat model (LLM), 2. the voice model (Gemini Live),
     3. how to point MapleKiosk's Twilio number at the voice assistant (by hand, in the Twilio console).
-    Everything is kept in the keyvalue table, partition Assistant.
+    Everything is kept in the keyvalue table, partition Assistant — except the voice model, which KVault holds.
 *@
 
 <PageTitle>Assistant setup — MapleKiosk</PageTitle>
@@ -122,32 +122,22 @@
                 </div>)
 
                 @Section("voice", "Voice model (Gemini Live)", VoiceSummary, @<div class="ast-stack">
-                    <p class="onb__muted ast-lead">Speaks on <a href="/voice-test" data-enhance-nav="false">/voice-test</a> and answers the phone line.</p>
-                    <div class="ast-grid ast-grid--3">
-                        <label>Gemini API key
-                            <input type="password" autocomplete="new-password" @bind="_geminiKey" placeholder="@(_geminiKeyMask == "" ? "Not set" : $"Saved: {_geminiKeyMask} — leave blank to keep")" />
-                            @if (_geminiKeyMask != "")
+                    <p class="onb__muted ast-lead">Speaks on <a href="/voice-test" data-enhance-nav="false">/voice-test</a> and answers the phone line.
+                        The Gemini key, model and voice are set in <a href="@(VoiceVault.DefaultUrl)/setup" target="_blank" rel="noopener">KVault</a>: this site uses the
+                        profile <code>@VoiceVault.PreferredAlias</code>, or the first live-voice profile its token may read.
+                        To pick the voice, put <code>{"voice": "@AssistantSettings.DefaultGeminiVoice"}</code> in the profile's default parameters.
+                        Changes there apply here within 5 minutes.</p>
+                    <div class="ast-grid">
+                        <label>KVault token
+                            <input type="password" autocomplete="new-password" @bind="_vaultToken" placeholder="@(_vaultTokenSaved ? "A token is saved — leave blank to keep it" : "kv_… (KVault → Apps)")" />
+                            @if (_vaultTokenSaved)
                             {
-                                <span class="adm-switch"><input type="checkbox" @bind="_clearGeminiKey" /> Remove the saved key</span>
+                                <span class="adm-switch"><input type="checkbox" @bind="_clearVaultToken" /> Remove the saved token</span>
                             }
-                        </label>
-                        <label>Model
-                            <select @bind="_geminiModel">
-                                <option value="">Default (@AssistantSettings.DefaultGeminiModel)</option>
-                                @foreach (var m in Choices(VoiceCatalog.GeminiModels, _geminiModel))
-                                {
-                                    <option value="@m.Value">@m.Value@(m.Note is null ? "" : $" — {m.Note}")</option>
-                                }
-                            </select>
-                        </label>
-                        <label>Voice
-                            <select @bind="_geminiVoice">
-                                <option value="">Default (@AssistantSettings.DefaultGeminiVoice)</option>
-                                @foreach (var v in Choices(VoiceCatalog.GeminiVoices, _geminiVoice))
-                                {
-                                    <option value="@v.Value">@v.Value</option>
-                                }
-                            </select>
+                            else if (_voice.GeminiApiKey != "")
+                            {
+                                <small>Until a token is saved, the Gemini key saved here earlier is still used.</small>
+                            }
                         </label>
                     </div>
                     <div class="ast-tools">
@@ -191,7 +181,7 @@
                         <li><strong>To turn @_savedName off on the phone:</strong> in the Twilio console, delete the address in “A call comes in” (or put
                             another one there) and save. Calls then no longer reach her.</li>
                         <li><strong>When she can't answer:</strong> the caller hears a short apology in French and English (“write to
-                            sales@maplekiosk.ca”) and the call ends. That happens when no Gemini key is saved (section “Voice model”),
+                            sales@maplekiosk.ca”) and the call ends. That happens when KVault gives no Gemini key (section “Voice model”),
                             or when she is already in two voice conversations at once (phone calls and /voice-test together).</li>
                     </ol>
                 </div>)
@@ -271,25 +261,27 @@
     }
 
     private string VoiceSummary =>
-        $"{(_geminiModel == "" ? AssistantSettings.DefaultGeminiModel : _geminiModel)} · {(_geminiVoice == "" ? AssistantSettings.DefaultGeminiVoice : _geminiVoice)} · {(_geminiKeyMask == "" ? "no key" : "key saved")}";
+        _voice.GeminiApiKey == "" ? $"Not ready: {_voice.Problem}"
+        : $"{_voice.Model} · {_voice.Voice} · {(_vaultTokenSaved ? "from KVault" : "KVault not connected yet")}";
 
     private string TwilioSummary =>
         _twilioSid == "" ? "Twilio account not set" : _lineNumber == "" ? "Waiting for the first call or text" : $"Line {ChatChannel.PhoneLabel(_lineNumber)}";
 
-    private bool _loading = true, _busy, _saved, _clearLlmKey, _clearGeminiKey, _testOk, _voiceTestOk;
+    private bool _loading = true, _busy, _saved, _clearLlmKey, _clearVaultToken, _vaultTokenSaved, _testOk, _voiceTestOk;
     private string? _voiceTestMessage;
     private string _llmProvider = "", _llmEndpoint = "", _llmModel = "", _llmKey = "", _llmKeyMask = "", _inUse = "";
-    private string _geminiKey = "", _geminiKeyMask = "", _geminiModel = "", _geminiVoice = "", _knowledge = "", _messageInbox = "";
+    private string _vaultToken = "", _knowledge = "", _messageInbox = "";
     private string _phoneLanguage = PhoneHookup.DefaultLanguage, _twilioSid = "", _phoneGreeting = "", _staffPhone = "", _lineNumber = "",
         _agentName = "", _savedName = AssistantSettings.DefaultAgentName;
+    private VoiceSetup _voice = new("", "", "");
     private bool _autoTexts = true;
     private string? _error, _testMessage;
 
     protected override async Task OnInitializedAsync()
     {
-        var (llm, voice, knowledge) = await AssistantSettings.ReadOwnAsync();
+        var (llm, knowledge) = await AssistantSettings.ReadOwnAsync();
         _llmProvider = llm.Provider; _llmEndpoint = llm.Endpoint; _llmModel = llm.Model; _llmKeyMask = AssistantSettings.Mask(llm.ApiKey);
-        _geminiKeyMask = AssistantSettings.Mask(voice.GeminiApiKey); _geminiModel = voice.Model; _geminiVoice = voice.Voice;
+        await RefreshVoiceAsync();
         _knowledge = knowledge;
         var inbox = await AssistantSettings.MessageInboxAsync();
         _messageInbox = inbox == AssistantSettings.DefaultMessageInbox ? "" : inbox;
@@ -306,6 +298,12 @@
         _loading = false;
     }
 
+    private async Task RefreshVoiceAsync()
+    {
+        _vaultTokenSaved = await VoiceVault.TokenAsync() != "";
+        _voice = await AssistantSettings.ResolveVoiceAsync();
+    }
+
     private async Task RefreshInUseAsync()
     {
         var now = await AssistantSettings.ResolveLlmAsync();
@@ -318,7 +316,7 @@
         _testMessage = null;
         StateHasChanged();
         // Test what would be saved: a blank key means "keep the stored one".
-        var (stored, _, _) = await AssistantSettings.ReadOwnAsync();
+        var (stored, _) = await AssistantSettings.ReadOwnAsync();
         var setup = _llmProvider == ""
             ? await AssistantSettings.ResolveLlmAsync()
             : new LlmSetup(_llmProvider, _llmEndpoint.Trim(), _llmModel.Trim(), _llmKey.Trim() is { Length: > 0 } k ? k : _clearLlmKey ? "" : stored.ApiKey);
@@ -326,20 +324,17 @@
         _busy = false;
     }
 
-    /// <summary>Opens a Gemini Live session with what would be saved (key, model, voice) and closes it: proves
-    /// the key and the model id without speaking. To hear it, /voice-test.</summary>
+    /// <summary>Opens a Gemini Live session with what would be used (the typed token, else the saved one, asking KVault
+    /// now) and closes it: proves the token, the key and the model without speaking. To hear it, /voice-test.</summary>
     private async Task TestVoice()
     {
         _busy = true;
         _voiceTestMessage = null;
         StateHasChanged();
-        var stored = await AssistantSettings.ResolveVoiceAsync();
-        var setup = new VoiceSetup(
-            _geminiKey.Trim() is { Length: > 0 } k ? k : _clearGeminiKey ? "" : stored.GeminiApiKey,
-            _geminiModel.Trim() is { Length: > 0 } m ? m : stored.Model,
-            _geminiVoice.Trim() is { Length: > 0 } v ? v : stored.Voice);
+        var token = _vaultToken.Trim() is { Length: > 0 } typed ? typed : await VoiceVault.TokenAsync();
+        var setup = token == "" ? await AssistantSettings.ResolveVoiceAsync() : await VoiceVault.ReadAsync(token, refresh: true);
         if (string.IsNullOrWhiteSpace(setup.GeminiApiKey))
-            (_voiceTestOk, _voiceTestMessage) = (false, "No Gemini API key: enter one above.");
+            (_voiceTestOk, _voiceTestMessage) = (false, setup.Problem ?? "KVault gave no Gemini key.");
         else
         {
             var result = await VoiceFactory.TestAsync(WebsitePhoneEndpoints.PhoneProfile(setup, _phoneLanguage));
@@ -357,8 +352,9 @@
         {
             await AssistantSettings.SaveAsync(
                 new LlmSetup(_llmProvider, _llmEndpoint.Trim(), _llmModel.Trim(), _llmKey.Trim()),
-                new VoiceSetup(_geminiKey.Trim(), _geminiModel.Trim(), _geminiVoice.Trim()),
-                _knowledge.Trim(), _clearLlmKey, _clearGeminiKey);
+                _knowledge.Trim(), _clearLlmKey);
+            if (_clearVaultToken) await VoiceVault.SaveTokenAsync(null);
+            else if (_vaultToken.Trim() is { Length: > 0 } token) await VoiceVault.SaveTokenAsync(token);
             await AssistantSettings.SaveMessageInboxAsync(_messageInbox);
             await PhoneHookup.SaveLanguageAsync(_phoneLanguage);
             await AssistantSettings.SaveAgentNameAsync(_agentName);
@@ -371,12 +367,12 @@
             Llm.Invalidate();
             Knowledge.Invalidate();
 
-            // Show what is stored now: masks for the keys, the boxes emptied.
-            var (llm, voice, _) = await AssistantSettings.ReadOwnAsync();
-            _llmKey = _geminiKey = "";
-            _clearLlmKey = _clearGeminiKey = false;
+            // Show what is stored now, the key boxes emptied.
+            var (llm, _) = await AssistantSettings.ReadOwnAsync();
+            _llmKey = _vaultToken = "";
+            _clearLlmKey = _clearVaultToken = false;
             _llmKeyMask = AssistantSettings.Mask(llm.ApiKey);
-            _geminiKeyMask = AssistantSettings.Mask(voice.GeminiApiKey);
+            await RefreshVoiceAsync();
             await RefreshInUseAsync();
             _saved = true;
         }
@@ -386,11 +382,4 @@
         }
         _busy = false;
     }
-
-    // The catalog, plus a saved value that isn't in it (typed into the keyvalue row by hand) — kept and
-    // shown, never silently swapped for the first choice.
-    private static IEnumerable<VoiceOption> Choices(VoiceOption[] catalog, string current) =>
-        string.IsNullOrWhiteSpace(current) || catalog.Any(o => o.Value == current)
-            ? catalog
-            : catalog.Append(new VoiceOption(current, "saved"));
 }

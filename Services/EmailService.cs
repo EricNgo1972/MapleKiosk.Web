@@ -72,7 +72,7 @@ public class EmailService
     }
 
     /// <summary>Sends; null when SendGrid took it, else why not (never throws).</summary>
-    public async Task<string?> SendAsync(string to, string subject, string htmlBody)
+    public async Task<string?> SendAsync(string to, string subject, string htmlBody, string? replyTo = null)
     {
         var (client, from) = await _setup;
         if (client is null) return "SendGrid is not configured";
@@ -85,6 +85,7 @@ public class EmailService
                 subject,
                 plainTextContent: null,
                 htmlContent: htmlBody);
+            if (replyTo is not null) msg.SetReplyTo(new EmailAddress(replyTo));
 
             var response = await client.SendEmailAsync(msg);
 

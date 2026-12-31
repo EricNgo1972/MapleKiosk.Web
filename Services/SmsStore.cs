@@ -11,6 +11,7 @@ public static class SmsKind
     public const string Hold = "hold";     // "one moment, I'm sending your request"
     public const string Auto = "auto";     // an automatic confirmation (demo, order, message, callback)
     public const string Link = "link";     // a payment link
+    public const string Team = "team";     // the team's reply to a message, sent by its agent (/mcp)
     public const string Alert = "alert";   // to the staff phone: a guest wants a person
 
     public static string Label(string kind, string agentName) => kind switch
@@ -20,6 +21,7 @@ public static class SmsKind
         Hold => $"{agentName} · please wait",
         Auto => "Automatic",
         Link => "Payment link",
+        Team => "Team reply",
         Alert => "Staff alert",
         _ => kind,
     };

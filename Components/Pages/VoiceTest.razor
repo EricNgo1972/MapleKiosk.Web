@@ -23,7 +23,7 @@
         <section class="vt" data-voice-test data-ready="@(_configured ? "true" : "false")" data-lang="qc" data-state="idle">
             @if (!_configured)
             {
-                <p class="adm-banner">No Gemini API key yet. Set the Gemini API key in <a href="/admin/assistant">/admin/assistant</a>, then reload this page.</p>
+                <p class="adm-banner">The voice model isn't ready: @_problem Set the KVault token in <a href="/admin/assistant">/admin/assistant</a>, then reload this page.</p>
             }
 
             <div class="vt-langs" role="group" aria-label="Language">
@@ -49,7 +49,7 @@
             </div>
 
             <p class="onb__muted vt-note">
-                Uses Gemini Live (@_model, voice @_voice) with the key from /admin/assistant, grounded in the same
+                Uses Gemini Live (@_model, voice @_voice) set up in KVault, grounded in the same
                 knowledge as the chat bubble. Each call is recorded on <a href="/chats">/chats</a> as
                 “Voice (browser)” when it ends. Say goodbye, or press Stop, to end it.
             </p>
@@ -63,6 +63,7 @@
     private static readonly (string Code, string Label)[] Languages =
         { ("qc", "Bonjour / Hi"), ("en", "English"), ("fr", "Français"), ("vi", "Tiếng Việt"), ("ru", "Русский") };
 
+    private string? _problem;
     private bool _configured;
     private string _model = "";
     private string _voice = "";
@@ -71,6 +72,7 @@
     {
         var voice = await AssistantSettings.ResolveVoiceAsync();
         _configured = !string.IsNullOrWhiteSpace(voice.GeminiApiKey);
+        _problem = voice.Problem;
         _model = voice.Model;
         _voice = voice.Voice;
     }

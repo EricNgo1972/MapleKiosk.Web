@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using MapleKiosk.Web.Mcp;
 using MapleKiosk.Web.Services;
 using Microsoft.Extensions.AI;
 
@@ -44,6 +45,7 @@ public static class AssistantEndpoints
         services.AddSingleton<PersonCallTool>();
         services.AddSingleton<ConversationSummarizer>();
         services.AddSingleton<SmsStore>();
+        services.AddSiteMcp(); // /mcp: a team member's agent reads the messages guests left and replies
         return services;
     }
 
@@ -62,6 +64,8 @@ public static class AssistantEndpoints
         app.MapGet("/assistant/knowledge.md", async (IAssistantGrounding grounding, CancellationToken ct) =>
             Results.Text(await grounding.ForCustomerAsync(ConversationChannel.Phone, ct) ?? "", "text/markdown; charset=utf-8"))
             .AllowAnonymous();
+
+        app.MapSiteMcp();
 
         return app;
     }

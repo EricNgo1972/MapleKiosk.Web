@@ -5,14 +5,14 @@ namespace MapleKiosk.Web.Assistant;
 /// <summary>The assistant's language model, as resolved (or as an admin is editing it).</summary>
 public sealed record LlmSetup(string Provider, string Endpoint, string Model, string ApiKey);
 
-/// <summary>The voice agent's Gemini Live setup.</summary>
-public sealed record VoiceSetup(string GeminiApiKey, string Model, string Voice);
+/// <summary>The voice agent's Gemini Live setup; without a key, <paramref name="Problem"/> says why.</summary>
+public sealed record VoiceSetup(string GeminiApiKey, string Model, string Voice, string? Problem = null);
 
 /// <summary>
 /// What an admin sets for the assistant on /admin/assistant, kept in the shared keyvalue table under the
-/// partition <c>Assistant</c> (rows LlmProvider, LlmEndpoint, LlmModel, LlmApiKey, GeminiApiKey, GeminiModel,
-/// GeminiVoice, Knowledge). The site's own rows win; anything left blank falls back to env vars
-/// (LLM_*, GEMINI_API_KEY) and then to the platform's shared LLM-AzureOpenAI rows, so the assistant works
+/// partition <c>Assistant</c> (rows LlmProvider, LlmEndpoint, LlmModel, LlmApiKey, Knowledge).
+/// The voice model comes from KVault (<see cref="VoiceVault"/>). The site's own rows win; anything left blank falls back to env vars
+/// (LLM_*) and then to the platform's shared LLM-AzureOpenAI rows, so the assistant works
 /// before anyone opens the page.
 /// </summary>
 public static class AssistantSettings
@@ -88,23 +88,19 @@ public static class AssistantSettings
     }
 
     /// <summary>Only the admin's own rows — what the settings page shows and edits.</summary>
-    public static async Task<(LlmSetup Llm, VoiceSetup Voice, string Knowledge)> ReadOwnAsync() =>
+    public static async Task<(LlmSetup Llm, string Knowledge)> ReadOwnAsync() =>
         (new LlmSetup(
             await KeyValueTable.ReadAsync(Partition, "LlmProvider"),
             await KeyValueTable.ReadAsync(Partition, "LlmEndpoint"),
             await KeyValueTable.ReadAsync(Partition, "LlmModel"),
             await KeyValueTable.ReadAsync(Partition, "LlmApiKey")),
-         new VoiceSetup(
-            await KeyValueTable.ReadAsync(Partition, "GeminiApiKey"),
-            await KeyValueTable.ReadAsync(Partition, "GeminiModel"),
-            await KeyValueTable.ReadAsync(Partition, "GeminiVoice")),
          await KeyValueTable.ReadAsync(Partition, "Knowledge"));
 
     /// <summary>
-    /// Saves what the admin entered. A secret left blank keeps the stored one (the page never shows it);
-    /// <paramref name="clearLlmKey"/>/<paramref name="clearGeminiKey"/> remove it.
+    /// Saves what the admin entered. A key left blank keeps the stored one (the page never shows it);
+    /// <paramref name="clearLlmKey"/> removes it.
     /// </summary>
-    public static async Task SaveAsync(LlmSetup llm, VoiceSetup voice, string knowledge, bool clearLlmKey, bool clearGeminiKey)
+    public static async Task SaveAsync(LlmSetup llm, string knowledge, bool clearLlmKey)
     {
         await KeyValueTable.WriteAsync(Partition, "LlmProvider", llm.Provider);
         await KeyValueTable.WriteAsync(Partition, "LlmEndpoint", llm.Endpoint);
@@ -112,10 +108,6 @@ public static class AssistantSettings
         if (clearLlmKey) await KeyValueTable.WriteAsync(Partition, "LlmApiKey", null);
         else if (!string.IsNullOrWhiteSpace(llm.ApiKey)) await KeyValueTable.WriteAsync(Partition, "LlmApiKey", llm.ApiKey);
 
-        if (clearGeminiKey) await KeyValueTable.WriteAsync(Partition, "GeminiApiKey", null);
-        else if (!string.IsNullOrWhiteSpace(voice.GeminiApiKey)) await KeyValueTable.WriteAsync(Partition, "GeminiApiKey", voice.GeminiApiKey);
-        await KeyValueTable.WriteAsync(Partition, "GeminiModel", voice.Model);
-        await KeyValueTable.WriteAsync(Partition, "GeminiVoice", voice.Voice);
         await KeyValueTable.WriteAsync(Partition, "Knowledge", knowledge);
     }
 
@@ -136,14 +128,20 @@ public static class AssistantSettings
         return new LlmSetup(provider == "" ? "AzureOpenAI" : provider, endpoint, FirstModel(models), apiKey);
     }
 
-    /// <summary>The voice agent's Gemini setup: the admin's rows, else env GEMINI_API_KEY, with defaults.</summary>
+    /// <summary>
+    /// The voice agent's setup, from KVault once the site has its token (/admin/assistant). Until then, the Gemini key
+    /// saved before KVault (rows GeminiApiKey, GeminiModel, GeminiVoice, else env GEMINI_API_KEY) keeps the phone answered.
+    /// </summary>
     public static async Task<VoiceSetup> ResolveVoiceAsync()
     {
-        var own = (await ReadOwnAsync()).Voice;
-        var key = own.GeminiApiKey != "" ? own.GeminiApiKey : Environment.GetEnvironmentVariable("GEMINI_API_KEY")?.Trim() ?? "";
-        return new VoiceSetup(key,
-            own.Model != "" ? own.Model : DefaultGeminiModel,
-            own.Voice != "" ? own.Voice : DefaultGeminiVoice);
+        if (await VoiceVault.TokenAsync() is { Length: > 0 } token) return await VoiceVault.ReadAsync(token);
+
+        var key = await KeyValueTable.ReadAsync(Partition, "GeminiApiKey");
+        if (key == "") key = Environment.GetEnvironmentVariable("GEMINI_API_KEY")?.Trim() ?? "";
+        var model = await KeyValueTable.ReadAsync(Partition, "GeminiModel");
+        var voice = await KeyValueTable.ReadAsync(Partition, "GeminiVoice");
+        return new VoiceSetup(key, model != "" ? model : DefaultGeminiModel, voice != "" ? voice : DefaultGeminiVoice,
+            key == "" ? "No KVault token is saved." : null);
     }
 
     // "gpt-4.1-mini|gpt-5.4" → "gpt-4.1-mini": the platform's rows list models, first one is the default.
