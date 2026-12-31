@@ -1,0 +1,37 @@
+@* What the confirm and unsubscribe links of the blog's emails open (Services/BlogEndpoints): a whole document. *@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="noindex" />
+    <meta name="referrer" content="no-referrer" />
+    <title>@Title — MapleKiosk</title>
+    <link rel="stylesheet" href="/css/site.css?v=69" />
+    <link rel="stylesheet" href="/_content/MapleShop.UI/css/mapleshop.css?v=2" />
+</head>
+<body>
+    <section class="mshop-result">
+        <div class="mshop-result__card">
+            <h1>@Title</h1>
+            <p>@Text</p>
+            @if (Button is not null)
+            {
+                <form method="post" action="@Action"><button type="submit" class="btn btn-primary">@Button</button></form>
+            }
+            else
+            {
+                <a class="btn btn-ghost" href="/blog">Go to the blog</a>
+            }
+        </div>
+    </section>
+</body>
+</html>
+
+@code {
+    [Parameter] public string Title { get; set; } = "";
+    [Parameter] public string Text { get; set; } = "";
+    [Parameter] public string? Button { get; set; }
+    [Parameter] public string? Action { get; set; }
+}

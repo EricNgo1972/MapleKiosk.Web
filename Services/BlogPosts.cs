@@ -1,7 +1,7 @@
 namespace MapleKiosk.Web.Services;
 
-/// <summary>One article on the blog (/blog). The index, the sitemap and each post's header read this list,
-/// so a new post is one line here plus its page under Components/Pages/Blog.</summary>
+/// <summary>One article on the blog (/blog). The agent's articles live in the site database (<see cref="BlogService"/>);
+/// this list holds only hand-made ones, each a page under Components/Pages/Blog plus a line in sitemap.xml.</summary>
 /// <param name="Slug">Route under /blog: "card-disputes" → /blog/card-disputes.</param>
 /// <param name="Product">The product it is about (MapleSPA, ...), shown as its label.</param>
 /// <param name="ProductSlug">That product's page ("nails"), linked from the post.</param>

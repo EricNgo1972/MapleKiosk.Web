@@ -9,14 +9,14 @@ namespace MapleKiosk.Web.Mcp;
 /// <summary>How a reply leaves the site. Each returns null when it was accepted, else why not.</summary>
 public interface IGuestSender
 {
-    Task<string?> EmailAsync(string to, string subject, string html, string replyTo);
+    Task<string?> EmailAsync(string to, string subject, string html, string replyTo, string? unsubscribeUrl = null);
     Task<string?> SmsAsync(string phone, string text, CancellationToken ct);
 }
 
 public sealed class GuestSender(EmailService email, ILogger<GuestSender> logger) : IGuestSender
 {
-    public Task<string?> EmailAsync(string to, string subject, string html, string replyTo) =>
-        email.SendAsync(to, subject, html, replyTo);
+    public Task<string?> EmailAsync(string to, string subject, string html, string replyTo, string? unsubscribeUrl = null) =>
+        email.SendAsync(to, subject, html, replyTo, unsubscribeUrl);
 
     public async Task<string?> SmsAsync(string phone, string text, CancellationToken ct)
     {
@@ -27,9 +27,6 @@ public sealed class GuestSender(EmailService email, ILogger<GuestSender> logger)
         return await TwilioApi.SendSmsAsync(line, to, text, logger, ct, SmsKind.Team) ? null : "The text was refused (see /admin/sms).";
     }
 }
-
-/// <summary>A request the agent can correct: its message is what the agent is told.</summary>
-public sealed class GuestInboxException(string message) : Exception(message);
 
 public sealed record GuestReplyOutcome(string Channel, string To, bool AlreadySent, bool Recorded);
 
@@ -63,19 +60,19 @@ public sealed class GuestInbox(ChatLog chats, IGuestSender sender, ILogger<Guest
     public async Task<ChatConversation> GetAsync(string id, CancellationToken ct) =>
         await chats.GetAsync(id.Trim().ToLowerInvariant(), ct) is { TakenMessages.Count: > 0 } c
             ? c
-            : throw new GuestInboxException("No guest message with that id. Use an id from list_guest_messages.");
+            : throw new ToolRequestException("No guest message with that id. Use an id from list_guest_messages.");
 
     public async Task SetHandledAsync(string id, bool handled, CancellationToken ct)
     {
         var c = await GetAsync(id, ct);
         if (!await chats.SetHandledAsync(c.Id, handled ? DateTimeOffset.UtcNow : null, ct))
-            throw new GuestInboxException("It could not be saved. Try again.");
+            throw new ToolRequestException("It could not be saved. Try again.");
     }
 
     public async Task<GuestReplyOutcome> ReplyAsync(string id, string? text, string? channel, string? subject, string by, CancellationToken ct)
     {
         text = (text ?? "").Trim();
-        if (text.Length == 0) throw new GuestInboxException("The reply is empty.");
+        if (text.Length == 0) throw new ToolRequestException("The reply is empty.");
 
         await _sending.WaitAsync(ct);
         try
@@ -86,12 +83,12 @@ public sealed class GuestInbox(ChatLog chats, IGuestSender sender, ILogger<Guest
             channel = string.IsNullOrWhiteSpace(channel) ? (email is not null ? "email" : "sms") : channel.Trim().ToLowerInvariant();
             var to = channel switch
             {
-                "email" => email ?? throw new GuestInboxException("This guest left no usable email address" + (phone is null ? "." : "; reply by sms.")),
-                "sms" => phone ?? throw new GuestInboxException("This guest left no phone number" + (email is null ? "." : "; reply by email.")),
-                _ => throw new GuestInboxException("channel is email or sms."),
+                "email" => email ?? throw new ToolRequestException("This guest left no usable email address" + (phone is null ? "." : "; reply by sms.")),
+                "sms" => phone ?? throw new ToolRequestException("This guest left no phone number" + (email is null ? "." : "; reply by email.")),
+                _ => throw new ToolRequestException("channel is email or sms."),
             };
             var max = channel == "sms" ? MaxSms : MaxEmail;
-            if (text.Length > max) throw new GuestInboxException($"The reply is too long for {channel}: {text.Length} characters, at most {max}.");
+            if (text.Length > max) throw new ToolRequestException($"The reply is too long for {channel}: {text.Length} characters, at most {max}.");
 
             var message = c.TakenMessages.MaxBy(m => m.At)!;
             if (c.Replies.Any(r => r.Error is null && r.At >= message.At && r.Channel == channel && r.Text == text))
@@ -107,7 +104,7 @@ public sealed class GuestInbox(ChatLog chats, IGuestSender sender, ILogger<Guest
             if (error is not null)
             {
                 logger.LogWarning("Guest reply on conversation {Id} by {By} failed: {Error}", c.Id, by, error);
-                throw new GuestInboxException($"Not sent: {error}");
+                throw new ToolRequestException($"Not sent: {error}");
             }
             logger.LogInformation("Guest reply sent on conversation {Id} by {By} ({Channel}).", c.Id, by, channel);
             return new(channel, to, AlreadySent: false, recorded);

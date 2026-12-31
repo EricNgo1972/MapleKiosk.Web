@@ -1,0 +1,53 @@
+@using System.ComponentModel.DataAnnotations
+@inject BlogService Blog
+@inject BlogReaders Readers
+@inject NavigationManager Nav
+
+@* "New articles by email", under every article and the list. A confirmation email follows (BlogService.SubscribeAsync). *@
+
+<section class="post__cta" id="subscribe">
+    <h2>New articles by email</h2>
+    @if (_message is not null)
+    {
+        <p role="status">@_message</p>
+    }
+    else
+    {
+        <p>We'll write only when there is a new article. Unsubscribe any time, in one click.</p>
+        <EditForm Model="Model" OnValidSubmit="SubmitAsync" FormName="blog-subscribe" Enhance class="post__form post__form--row">
+            <DataAnnotationsValidator />
+            <div style="position:absolute;left:-10000px;width:1px;height:1px;overflow:hidden" aria-hidden="true">
+                <label>Website <InputText @bind-Value="Model!.Website" tabindex="-1" autocomplete="off" /></label>
+            </div>
+            <div class="field">
+                <label for="bs-email">Email</label>
+                <InputText id="bs-email" type="email" @bind-Value="Model!.Email" autocomplete="email" />
+                <ValidationMessage For="() => Model!.Email" />
+            </div>
+            <button type="submit" class="btn btn-primary">Subscribe</button>
+        </EditForm>
+    }
+</section>
+
+@code {
+    [SupplyParameterFromForm(FormName = "blog-subscribe")] private Input? Model { get; set; }
+    [CascadingParameter] private HttpContext? Http { get; set; }
+    private string? _message;
+
+    protected override void OnInitialized() => Model ??= new();
+
+    private async Task SubmitAsync()
+    {
+        const string asked = "Check your inbox: we sent you a link to confirm.";
+        if (!string.IsNullOrWhiteSpace(Model!.Website)) { _message = asked; return; }
+        _message = Readers.TooMany(Http) ? "Too many tries. Please wait a while and try again."
+            : await Blog.SubscribeAsync(Model.Email, new Uri(Nav.Uri).AbsolutePath) ? asked
+            : "The confirmation email couldn't be sent. Please check the address or try again later.";
+    }
+
+    public sealed class Input
+    {
+        [Required, EmailAddress, StringLength(120)] public string Email { get; set; } = "";
+        public string? Website { get; set; }
+    }
+}

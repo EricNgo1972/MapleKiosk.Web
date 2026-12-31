@@ -42,7 +42,7 @@ public static class McpOAuthEndpoints
             ["authorization_servers"] = new[] { o.Issuer },
             ["scopes_supported"] = new[] { McpOAuth.Scope },
             ["bearer_methods_supported"] = new[] { "header" },
-            ["resource_name"] = "MapleKiosk guest messages",
+            ["resource_name"] = "MapleKiosk website",
         });
 
     private static IResult AuthorizationServer(HttpRequest request) =>

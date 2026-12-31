@@ -1,0 +1,120 @@
+@using System.ComponentModel.DataAnnotations
+@using MapleKiosk.Web.Assistant
+@inject BlogService Blog
+@inject BlogReaders Readers
+@inject ChatLog Chats
+@inject CustomerMessageTool Messages
+
+@* Under an article: the approved comments with our answers, and one form to comment publicly (hidden until approved)
+   or ask privately (a guest message like the /contact form's, so it reaches the same people and agent). *@
+
+<section class="post__talk" id="comments">
+    @if (_comments.Count > 0)
+    {
+        <h2>Comments</h2>
+        <ul class="post__comments">
+            @foreach (var c in _comments.Where(c => c.ParentId is null))
+            {
+                <li>
+                    <p class="blog-card__meta"><strong>@c.Name</strong> · @LocalClock.Now(c.At).ToString("MMMM d, yyyy")</p>
+                    <p class="post__comment">@c.Body</p>
+                    @foreach (var r in _comments.Where(r => r.ParentId == c.Id))
+                    {
+                        <div class="post__answer">
+                            <p class="blog-card__meta"><strong>@r.Name</strong> · @LocalClock.Now(r.At).ToString("MMMM d, yyyy")</p>
+                            <p class="post__comment">@r.Body</p>
+                        </div>
+                    }
+                </li>
+            }
+        </ul>
+    }
+
+    <h2>Comment or ask us</h2>
+    @if (_message is not null)
+    {
+        <p role="status">@_message</p>
+    }
+    else
+    {
+        <EditForm Model="Model" OnValidSubmit="SubmitAsync" FormName="blog-talk" Enhance class="post__form">
+            <DataAnnotationsValidator />
+            <div style="position:absolute;left:-10000px;width:1px;height:1px;overflow:hidden" aria-hidden="true">
+                <label>Website <InputText @bind-Value="Model!.Website" tabindex="-1" autocomplete="off" /></label>
+            </div>
+            <InputRadioGroup @bind-Value="Model!.Kind">
+                <div class="post__kinds">
+                    <label><InputRadio Value="@("comment")" /> Public comment</label>
+                    <label><InputRadio Value="@("question")" /> Private question</label>
+                </div>
+            </InputRadioGroup>
+            <div class="field-row">
+                <div class="field">
+                    <label for="bt-name">Name</label>
+                    <InputText id="bt-name" @bind-Value="Model!.Name" autocomplete="name" />
+                    <ValidationMessage For="() => Model!.Name" />
+                </div>
+                <div class="field">
+                    <label for="bt-email">Email (never shown; needed for a private question)</label>
+                    <InputText id="bt-email" type="email" @bind-Value="Model!.Email" autocomplete="email" />
+                    <ValidationMessage For="() => Model!.Email" />
+                </div>
+            </div>
+            <div class="field">
+                <label for="bt-text">Message</label>
+                <InputTextArea id="bt-text" @bind-Value="Model!.Text" rows="5" />
+                <ValidationMessage For="() => Model!.Text" />
+            </div>
+            <button type="submit" class="btn btn-primary">Send</button>
+            @if (_error is not null) { <p class="contact__error" role="alert">@_error</p> }
+        </EditForm>
+    }
+</section>
+
+@code {
+    [Parameter, EditorRequired] public string Slug { get; set; } = "";
+    [SupplyParameterFromForm(FormName = "blog-talk")] private Input? Model { get; set; }
+    [CascadingParameter] private HttpContext? Http { get; set; }
+    private List<BlogComment> _comments = [];
+    private string? _message, _error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        Model ??= new();
+        _comments = await Blog.ApprovedAsync(Slug);
+    }
+
+    private async Task SubmitAsync()
+    {
+        var question = Model!.Kind == "question";
+        var done = question ? "Thank you! We'll answer you by email." : "Thank you! Your comment will show here once we've read it.";
+        if (!string.IsNullOrWhiteSpace(Model.Website)) { _message = done; return; }
+        if (question && string.IsNullOrWhiteSpace(Model.Email)) { _error = "Please leave your email so we can answer."; return; }
+        if (Readers.TooMany(Http)) { _error = "That's a lot of messages. Please wait a while and try again."; return; }
+
+        if (!question)
+        {
+            await Blog.AddCommentAsync(Slug, Model.Name, Model.Email, Model.Text);
+            _message = done;
+            return;
+        }
+
+        var id = ChatLog.IdFor(null);
+        var now = DateTimeOffset.UtcNow;
+        var page = CustomerMessageTool.BlogPrefix + Slug;
+        await Chats.RecordTranscriptAsync(id, [new ChatLine("user", Model.Text.Trim(), now, page)], "en", null, "Blog question");
+        var (saved, emailed) = await Messages.PassOnAsync(id, "en", page,
+            new GuestContact(Model.Name.Trim(), null, Model.Email!.Trim(), null, null), new GuestMessage("general", false, Model.Text.Trim(), now));
+        if (saved || emailed) _message = done;
+        else _error = "It couldn't be sent. Please try again, or write to sales@maplekiosk.ca.";
+    }
+
+    public sealed class Input
+    {
+        public string Kind { get; set; } = "comment";
+        [Required, StringLength(80)] public string Name { get; set; } = "";
+        [EmailAddress, StringLength(120)] public string? Email { get; set; }
+        [Required, StringLength(BlogService.MaxComment, MinimumLength = 3)] public string Text { get; set; } = "";
+        public string? Website { get; set; }
+    }
+}

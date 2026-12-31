@@ -1,0 +1,104 @@
+@page "/blog/{Slug}"
+@inject BlogService Blog
+@inject NavigationManager Nav
+
+@* An article from the site database, posted over /mcp. A hand-made article is its own page and wins over this route.
+   A draft shows to the team only, to read before it is published. *@
+
+@if (_post is not { } p)
+{
+    <NotFound />
+    return;
+}
+
+<PageTitle>@p.Title — MapleKiosk</PageTitle>
+<HeadContent>
+    <meta name="description" content="@p.Summary" />
+    @if (p.PublishedAt is null) { <meta name="robots" content="noindex" /> }
+    <meta property="og:type" content="article" />
+    <meta property="og:title" content="@p.Title" />
+    <meta property="og:description" content="@p.Summary" />
+    <meta property="og:url" content="@BlogService.Url(p.Slug)" />
+    @if (p.Image is not null)
+    {
+        <meta property="og:image" content="@(SiteHost.Root.TrimEnd('/') + p.Image)" />
+        <meta name="twitter:card" content="summary_large_image" />
+    }
+    <script type="application/ld+json">@((MarkupString)Schema(p))</script>
+</HeadContent>
+
+<NavBar />
+
+<main class="blog post">
+    <nav class="crumbs" aria-label="Breadcrumb">
+        <div class="container">
+            <a href="/">Home</a><span aria-hidden="true">›</span><a href="/blog">Blog</a><span aria-hidden="true">›</span><span aria-current="page">@p.Title</span>
+        </div>
+    </nav>
+
+    <div class="container post__wrap">
+        @if (p.PublishedAt is null) { <p class="adm-banner">Draft: only the team can see this page.</p> }
+        <header class="post__head">
+            <span class="blog-card__meta">@if (_card.ProductSlug != "") { <a href="/@_card.ProductSlug">@_card.Product</a> } else { @_card.Product } · @_card.Published.ToString("MMMM d, yyyy") · @_card.ReadMinutes min read</span>
+            <h1>@p.Title</h1>
+            <p class="post__lede">@p.Summary</p>
+        </header>
+        @if (p.Image is not null) { <img class="post__image" src="@p.Image" alt="" /> }
+
+        <article class="post__body">@((MarkupString)BlogMarkdown.ToHtml(p.Body))</article>
+
+        <aside class="post__cta">
+            <h2>See it for yourself</h2>
+            <p>Book a 15-minute demo@(_card.ProductSlug == "" ? "" : $" of {_card.Product}").</p>
+            <div class="post__ctas">
+                <a class="btn btn-primary" href="javascript:void(0)" data-open-trial>Book a demo</a>
+                @if (_card.ProductSlug != "") { <a class="btn btn-ghost" href="/@_card.ProductSlug">About @_card.Product</a> }
+            </div>
+        </aside>
+
+        @if (p.PublishedAt is not null)
+        {
+            <BlogTalk Slug="@p.Slug" />
+            <BlogSubscribe />
+        }
+        <p class="post__back"><a href="/blog">← All articles</a></p>
+    </div>
+</main>
+
+<TrialForm Culture="en" />
+<Footer />
+<MobileCta />
+
+@code {
+    [Parameter] public string Slug { get; set; } = "";
+    [CascadingParameter] private HttpContext? Http { get; set; }
+    private StoredPost? _post;
+    private BlogPost _card = null!;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var post = await Blog.GetAsync(Slug);
+        if (post is { PublishedAt: null } && Http?.User.IsInRole(AppAuthValidator.AdminRole) != true) post = null;
+        if (post is null)
+        {
+            if (Http is { Response.HasStarted: false }) Http.Response.StatusCode = StatusCodes.Status404NotFound;
+            return;
+        }
+        _card = post.Card;
+        _post = post;
+    }
+
+    // The serializer escapes < and >, so a title can't close the script element.
+    private static string Schema(StoredPost p)
+    {
+        var maple = new Dictionary<string, object> { ["@type"] = "Organization", ["name"] = "MapleKiosk" };
+        var schema = new Dictionary<string, object>
+        {
+            ["@context"] = "https://schema.org", ["@type"] = "BlogPosting", ["headline"] = p.Title, ["description"] = p.Summary,
+            ["datePublished"] = (p.PublishedAt ?? p.UpdatedAt).ToString("yyyy-MM-dd"), ["dateModified"] = p.UpdatedAt.ToString("yyyy-MM-dd"),
+            ["mainEntityOfPage"] = BlogService.Url(p.Slug), ["author"] = maple, ["publisher"] = maple,
+        };
+        if (p.Image is not null) schema["image"] = SiteHost.Root.TrimEnd('/') + p.Image;
+        return System.Text.Json.JsonSerializer.Serialize(schema);
+    }
+}

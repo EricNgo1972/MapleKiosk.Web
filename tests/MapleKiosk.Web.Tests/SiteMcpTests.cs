@@ -38,7 +38,7 @@ public sealed class SiteMcpTests : IAsyncLifetime
         public readonly List<(string Channel, string To, string Subject, string Body, string ReplyTo)> Sent = [];
         public string? Error;
 
-        public Task<string?> EmailAsync(string to, string subject, string html, string replyTo)
+        public Task<string?> EmailAsync(string to, string subject, string html, string replyTo, string? unsubscribeUrl = null)
         {
             if (Error is null) Sent.Add(("email", to, subject, html, replyTo));
             return Task.FromResult(Error);
@@ -83,6 +83,7 @@ public sealed class SiteMcpTests : IAsyncLifetime
         b.Services.AddSingleton<EmailService>();
         b.Services.AddSingleton<ChatLog>();
         b.Services.AddSiteMcp();
+        b.Services.AddBlog();
         b.Services.AddSingleton<IGuestSender>(_sender);
         b.Services.AddHttpClient(McpClientMetadataFetcher.HttpClientName).ConfigurePrimaryHttpMessageHandler(() => new ClientDocument());
 
@@ -273,7 +274,8 @@ public sealed class SiteMcpTests : IAsyncLifetime
     public async Task The_tools_are_exactly_these()
     {
         await using var agent = await AgentAsync();
-        Assert.Equal(["get_guest_message", "list_guest_messages", "mark_guest_message_handled", "reply_to_guest"],
+        Assert.Equal(["email_blog_post", "get_blog_post", "get_guest_message", "list_blog_comments", "list_blog_posts", "list_guest_messages",
+            "mark_guest_message_handled", "moderate_blog_comment", "publish_blog_post", "reply_to_blog_comment", "reply_to_guest", "save_blog_post"],
             (await agent.ListToolsAsync()).Select(t => t.Name).Order());
     }
 
@@ -351,5 +353,18 @@ public sealed class SiteMcpTests : IAsyncLifetime
         await using var agent = await AgentAsync();
         foreach (var id in new[] { chat, "../../secrets", "" })
             Assert.True((await CallAsync(agent, "get_guest_message", ("id", id))).Error);
+    }
+
+    [Fact]
+    public async Task An_agent_writes_and_publishes_an_article()
+    {
+        await using var agent = await AgentAsync();
+        Assert.True((await CallAsync(agent, "publish_blog_post", ("slug", "hello"))).Error);
+        var (text, error) = await CallAsync(agent, "save_blog_post", ("slug", "hello"), ("title", "Hello"), ("summary", "Hi."), ("body", "Text."));
+        Assert.False(error, text);
+        Assert.Contains("draft", text);
+        Assert.False((await CallAsync(agent, "publish_blog_post", ("slug", "hello"))).Error);
+        Assert.Equal(Staff, (await _app.Services.GetRequiredService<BlogService>().GetAsync("hello"))!.UpdatedBy);
+        Assert.Contains("card-disputes-nail-salons", (await CallAsync(agent, "list_blog_posts")).Text);
     }
 }

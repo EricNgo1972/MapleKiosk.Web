@@ -18,6 +18,9 @@ public sealed class CustomerMessageTool
     /// <summary>The page a /contact form message is saved with.</summary>
     public const string ContactPage = "/contact";
 
+    /// <summary>The start of the page a private question under a blog article is saved with.</summary>
+    public const string BlogPrefix = "/blog/";
+
     private readonly ChatLog _chats;
     private readonly EmailService _email;
     private readonly ILogger<CustomerMessageTool> _logger;
@@ -72,7 +75,7 @@ public sealed class CustomerMessageTool
         try
         {
             var inbox = await AssistantSettings.MessageInboxAsync();
-            var subject = $"{(page == ContactPage ? "[Contact form] " : ChatChannel.SubjectTag(page))}{(m.Urgent ? "URGENT — " : "")}Customer message ({m.Topic}): {c.Name}{(c.Business is null ? "" : $" ({c.Business})")}";
+            var subject = $"{(page == ContactPage ? "[Contact form] " : page.StartsWith(BlogPrefix) ? "[Blog question] " : ChatChannel.SubjectTag(page))}{(m.Urgent ? "URGENT — " : "")}Customer message ({m.Topic}): {c.Name}{(c.Business is null ? "" : $" ({c.Business})")}";
             emailError = await _email.SendAsync(inbox, subject, Html(id, lang, page, c, m));
         }
         catch (Exception ex)

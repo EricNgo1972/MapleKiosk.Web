@@ -1,0 +1,72 @@
+@page "/admin/blog"
+@attribute [Authorize(Roles = AppAuthValidator.AdminRole)]
+@rendermode InteractiveServer
+@inject BlogService Blog
+
+@* The blog for the team: comments waiting for approval, and publishing or taking back what the agent wrote. *@
+
+<PageTitle>Blog — Admin — MapleKiosk</PageTitle>
+
+<header class="onb-top">
+    <div class="container onb-top__inner">
+        <a href="/" class="onb-top__logo"><img src="/MapleKiosk_rectangle.png" alt="MapleKiosk" /></a>
+        <span class="adm-title"><a href="/admin" style="color:inherit;text-decoration:none">Admin</a> / Blog</span>
+    </div>
+</header>
+
+<main class="adm">
+    @((MarkupString)"<!--email_off-->")
+    <div class="container adm__wrap">
+        @if (_error is not null) { <p class="adm-banner" role="alert">@_error</p> }
+        <h2 style="font-size:18px;margin:0 0 10px">Comments to approve</h2>
+        @if (_pending.Count == 0) { <p class="onb__muted">None waiting.</p> }
+        <ul class="adm-list">
+            @foreach (var c in _pending)
+            {
+                <li @key="c.Id">
+                    <div class="adm-row" style="cursor:default;flex-wrap:wrap">
+                        <span class="adm-row__main"><strong>@c.Name</strong><small>@c.Slug@(c.Email is null ? "" : $" · {c.Email}")</small><span style="white-space:pre-wrap">@c.Body</span></span>
+                        <button type="button" class="btn btn-primary onb-small" @onclick="() => Do(() => Blog.ModerateAsync(c.Id, true, default))">Approve</button>
+                        <button type="button" class="btn btn-ghost onb-small" @onclick="() => Do(() => Blog.ModerateAsync(c.Id, false, default))">Reject</button>
+                    </div>
+                </li>
+            }
+        </ul>
+
+        <h2 style="font-size:18px;margin:28px 0 10px">Articles <small style="color:var(--muted);font-weight:400">@_subscribers email subscriber@(_subscribers == 1 ? "" : "s")</small></h2>
+        @if (_posts.Count == 0) { <p class="onb__muted">Your agent hasn't written any yet.</p> }
+        <ul class="adm-list">
+            @foreach (var p in _posts)
+            {
+                <li @key="p.Slug">
+                    <div class="adm-row" style="cursor:default">
+                        <span class="adm-row__main"><strong><a href="/blog/@p.Slug" target="_blank">@p.Title</a></strong><small>@(p.PublishedAt is null ? "Draft" : "Published") · @p.UpdatedBy</small></span>
+                        <button type="button" class="btn btn-ghost onb-small" @onclick="() => Do(() => Blog.PublishAsync(p.Slug, p.PublishedAt is null, default))">@(p.PublishedAt is null ? "Publish" : "Unpublish")</button>
+                    </div>
+                </li>
+            }
+        </ul>
+    </div>
+</main>
+
+@code {
+    private List<BlogComment> _pending = [];
+    private List<StoredPost> _posts = [];
+    private int _subscribers;
+    private string? _error;
+
+    protected override Task OnInitializedAsync() => Do(() => Task.CompletedTask);
+
+    private async Task Do(Func<Task> change)
+    {
+        _error = null;
+        try
+        {
+            await change();
+            _pending = await Blog.CommentsAsync(CommentStatus.Pending, null, 200);
+            _posts = await Blog.StoredAsync(drafts: true);
+            _subscribers = await Blog.SubscriberCountAsync();
+        }
+        catch (Exception ex) { _error = ex.Message; }
+    }
+}

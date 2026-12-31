@@ -10,7 +10,7 @@ namespace MapleKiosk.Web.Services;
 /// </summary>
 public sealed class SiteDb
 {
-    private const int SchemaVersion = 3;
+    private const int SchemaVersion = 4;
 
     private readonly string _connection;
 
@@ -98,6 +98,52 @@ public sealed class SiteDb
                 CREATE INDEX IF NOT EXISTS ix_mcp_token_grant ON mcp_token(grant_id);
                 """);
         }
+        if (version < 4)
+        {
+            // The blog (BlogService): stored articles, comments, email subscribers, and who was sent which article.
+            Exec(db, """
+                CREATE TABLE IF NOT EXISTS blog_posts (
+                    slug          TEXT PRIMARY KEY,
+                    title         TEXT NOT NULL,
+                    summary       TEXT NOT NULL,
+                    body          TEXT NOT NULL,
+                    product       TEXT NOT NULL,
+                    image         TEXT,
+                    published_at  TEXT,
+                    created_at    TEXT NOT NULL,
+                    updated_at    TEXT NOT NULL,
+                    updated_by    TEXT NOT NULL
+                );
+                CREATE TABLE IF NOT EXISTS blog_comments (
+                    id         TEXT PRIMARY KEY,
+                    slug       TEXT NOT NULL,
+                    parent_id  TEXT,
+                    name       TEXT NOT NULL,
+                    email      TEXT,
+                    body       TEXT NOT NULL,
+                    status     TEXT NOT NULL,
+                    is_team    INTEGER NOT NULL DEFAULT 0,
+                    at         TEXT NOT NULL
+                );
+                CREATE INDEX IF NOT EXISTS ix_blog_comments_slug ON blog_comments(slug, status);
+                CREATE TABLE IF NOT EXISTS blog_subscribers (
+                    email         TEXT PRIMARY KEY,
+                    key           TEXT NOT NULL UNIQUE,
+                    status        TEXT NOT NULL,
+                    page          TEXT NOT NULL,
+                    asked_at      TEXT NOT NULL,
+                    confirmed_at  TEXT,
+                    ended_at      TEXT
+                );
+                CREATE TABLE IF NOT EXISTS blog_mailings (
+                    slug   TEXT NOT NULL,
+                    email  TEXT NOT NULL,
+                    at     TEXT NOT NULL,
+                    error  TEXT,
+                    PRIMARY KEY (slug, email)
+                );
+                """);
+        }
         if (version < SchemaVersion) Exec(db, $"PRAGMA user_version={SchemaVersion};");
     }
 
@@ -107,6 +153,33 @@ public sealed class SiteDb
         db.Open();
         Exec(db, "PRAGMA busy_timeout=5000;");
         return db;
+    }
+
+    /// <summary>Runs a statement; the number of rows it changed.</summary>
+    public async Task<int> ExecAsync(string sql, CancellationToken ct, params (string Name, object Value)[] args)
+    {
+        await using var conn = Open();
+        await using var cmd = Command(conn, sql, args);
+        return await cmd.ExecuteNonQueryAsync(ct);
+    }
+
+    public async Task<List<T>> QueryAsync<T>(string sql, Func<SqliteDataReader, T> read, CancellationToken ct,
+        params (string Name, object Value)[] args)
+    {
+        await using var conn = Open();
+        await using var cmd = Command(conn, sql, args);
+        await using var r = await cmd.ExecuteReaderAsync(ct);
+        var list = new List<T>();
+        while (await r.ReadAsync(ct)) list.Add(read(r));
+        return list;
+    }
+
+    private static SqliteCommand Command(SqliteConnection conn, string sql, (string Name, object Value)[] args)
+    {
+        var cmd = conn.CreateCommand();
+        cmd.CommandText = sql;
+        foreach (var (name, value) in args) cmd.Parameters.AddWithValue(name, value);
+        return cmd;
     }
 
     private static void Exec(SqliteConnection db, string sql)

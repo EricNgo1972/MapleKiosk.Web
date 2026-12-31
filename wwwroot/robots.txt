@@ -6,3 +6,4 @@ Disallow: /not-found
 Disallow: /Error
 
 Sitemap: https://www.maplekiosk.ca/sitemap.xml
+Sitemap: https://www.maplekiosk.ca/blog/sitemap.xml

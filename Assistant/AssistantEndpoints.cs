@@ -45,7 +45,8 @@ public static class AssistantEndpoints
         services.AddSingleton<PersonCallTool>();
         services.AddSingleton<ConversationSummarizer>();
         services.AddSingleton<SmsStore>();
-        services.AddSiteMcp(); // /mcp: a team member's agent reads the messages guests left and replies
+        services.AddSiteMcp(); // /mcp: a team member's agent answers guests and runs the blog
+        services.AddBlog();
         return services;
     }
 
@@ -66,6 +67,7 @@ public static class AssistantEndpoints
             .AllowAnonymous();
 
         app.MapSiteMcp();
+        app.MapBlog();
 
         return app;
     }
@@ -171,7 +173,7 @@ public static class AssistantEndpoints
     }
 
     // Behind Cloudflare the visitor is CF-Connecting-IP; otherwise the forwarded-headers address.
-    private static string Visitor(HttpContext http) =>
+    internal static string Visitor(HttpContext http) =>
         http.Request.Headers["CF-Connecting-IP"].FirstOrDefault() is { Length: > 0 } cf
             ? cf
             : http.Connection.RemoteIpAddress?.ToString() ?? "unknown";

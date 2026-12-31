@@ -72,7 +72,7 @@ public class EmailService
     }
 
     /// <summary>Sends; null when SendGrid took it, else why not (never throws).</summary>
-    public async Task<string?> SendAsync(string to, string subject, string htmlBody, string? replyTo = null)
+    public async Task<string?> SendAsync(string to, string subject, string htmlBody, string? replyTo = null, string? unsubscribeUrl = null)
     {
         var (client, from) = await _setup;
         if (client is null) return "SendGrid is not configured";
@@ -86,6 +86,12 @@ public class EmailService
                 plainTextContent: null,
                 htmlContent: htmlBody);
             if (replyTo is not null) msg.SetReplyTo(new EmailAddress(replyTo));
+            if (unsubscribeUrl is not null)
+            {
+                // The mail program's own Unsubscribe button (RFC 8058).
+                msg.AddHeader("List-Unsubscribe", $"<{unsubscribeUrl}>");
+                msg.AddHeader("List-Unsubscribe-Post", "List-Unsubscribe=One-Click");
+            }
 
             var response = await client.SendEmailAsync(msg);
 

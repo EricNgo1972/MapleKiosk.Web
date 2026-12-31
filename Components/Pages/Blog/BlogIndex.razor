@@ -1,8 +1,9 @@
 @page "/blog"
 @inject NavigationManager Nav
+@inject BlogService Blog
 
-@* The blog: articles for owners, in English. Each post is its own page (Components/Pages/Blog); this list
-   comes from BlogPosts.All. *@
+@* The blog: articles for owners, in English. Posts come from the site database (posted over /mcp, shown by
+   BlogArticle) and from hand-made pages (BlogPosts). *@
 
 <PageTitle>Blog — MapleKiosk</PageTitle>
 <HeadContent>
@@ -22,7 +23,7 @@
         </header>
 
         <ul class="blog__list">
-            @foreach (var p in BlogPosts.All)
+            @foreach (var p in _posts)
             {
                 <li class="blog-card">
                     <a href="/blog/@p.Slug">
@@ -34,9 +35,16 @@
                 </li>
             }
         </ul>
+        <BlogSubscribe />
     </div>
 </main>
 
 <TrialForm Culture="en" />
 <Footer />
 <MobileCta />
+
+@code {
+    private List<BlogPost> _posts = [];
+
+    protected override async Task OnInitializedAsync() => _posts = await Blog.PublishedAsync();
+}
