@@ -193,6 +193,7 @@ public sealed class BlogTests : IAsyncLifetime
         await Db().ExecAsync("UPDATE blog_posts SET published_at = '2026-11-15T12:00:00.0000000Z';", default);
 
         var all = await _reader.GetStringAsync("/blog");
+        Assert.Contains("src=\"/img/blog/card-disputes.png\"", all); // the card's picture
         Assert.Contains("month=2026-11", all);
         Assert.Contains("month=2026-12", all);
         var november = await _reader.GetStringAsync("/blog?month=2026-11");
@@ -273,6 +274,25 @@ public sealed class BlogTests : IAsyncLifetime
         var m = Assert.Single(await _app.Services.GetRequiredService<GuestInbox>().ListAsync(1, GuestInbox.Waiting, default));
         Assert.Equal(("lan@example.com", "How much is it?", page), (m.Contact!.Email, m.TakenMessages[0].Text, m.LastPage));
         Assert.Empty(await Blog.CommentsAsync(null, null, 10));
+    }
+
+    [Fact]
+    public async Task The_forms_answer_in_the_articles_language()
+    {
+        await WriteAsync("khach-goi", language: "vi");
+        await Blog.PublishAsync("khach-goi", true, default);
+        const string page = "/blog/khach-goi";
+        var html = WebUtility.HtmlDecode(await _reader.GetStringAsync(page));
+        Assert.Contains("Bình luận hoặc hỏi chúng tôi", html);
+        Assert.Contains("Nhận bài mới qua email", html);
+
+        var refused = await SubmitAsync(page, "blog-talk", ("Kind", "comment"), ("Name", ""), ("Email", "x"), ("Text", "a"));
+        foreach (var error in new[] { "Vui lòng nhập tên", "Vui lòng nhập đúng địa chỉ email", "Vui lòng viết từ 3" }) Assert.Contains(error, refused);
+        Assert.Contains("Vui lòng nhập đúng địa chỉ email", await SubmitAsync("/vi/blog", "blog-subscribe", ("Email", "x")));
+        Assert.Contains("link để xác nhận", await SubmitAsync("/vi/blog", "blog-subscribe", ("Email", "lan@example.com")));
+
+        Assert.Contains("trả lời qua email", await SubmitAsync(page, "blog-talk", ("Kind", "question"), ("Name", "Lan"), ("Email", "lan@example.com"), ("Text", "Giá bao nhiêu?")));
+        Assert.Equal("vi", Assert.Single(await _app.Services.GetRequiredService<GuestInbox>().ListAsync(1, GuestInbox.Waiting, default)).Lang);
     }
 
     [Fact]

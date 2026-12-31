@@ -1,0 +1,18 @@
+@using Microsoft.AspNetCore.Components.Forms
+@implements IDisposable
+@inject LocalizationService L
+
+@* A field's errors in the page's language: the model's ErrorMessage is a translation key. *@
+@foreach (var key in Form.GetValidationMessages(Form.Field(Field)))
+{
+    <div class="validation-message">@L[key]</div>
+}
+
+@code {
+    [CascadingParameter] private EditContext Form { get; set; } = null!;
+    [Parameter, EditorRequired] public string Field { get; set; } = "";
+
+    protected override void OnInitialized() => Form.OnValidationStateChanged += Changed;
+    private void Changed(object? sender, ValidationStateChangedEventArgs e) => StateHasChanged();
+    public void Dispose() => Form.OnValidationStateChanged -= Changed;
+}

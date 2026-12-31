@@ -16,7 +16,7 @@ public sealed record StoredPost(string Slug, string Title, string Summary, strin
     public BlogPost Card => new(Slug, Title, Summary,
         DateOnly.FromDateTime(LocalClock.Now(PublishedAt ?? UpdatedAt).DateTime),
         SiteProducts.All.FirstOrDefault(p => p.Slug == ProductSlug)?.Name ?? "MapleKiosk", ProductSlug,
-        Math.Max(1, (int)Math.Round(Body.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).Length / 200.0)), Language);
+        Math.Max(1, (int)Math.Round(Body.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).Length / 200.0)), Language, Image);
 }
 
 public static class CommentStatus

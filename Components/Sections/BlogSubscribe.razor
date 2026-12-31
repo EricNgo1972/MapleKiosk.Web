@@ -1,30 +1,31 @@
 @using System.ComponentModel.DataAnnotations
 @inject BlogService Blog
+@inject LocalizationService L
 @inject BlogReaders Readers
 @inject NavigationManager Nav
 
 @* "New articles by email", under every article and the list. A confirmation email follows (BlogService.SubscribeAsync). *@
 
 <section class="post__cta" id="subscribe">
-    <h2>New articles by email</h2>
+    <h2>@L["subs.title"]</h2>
     @if (_message is not null)
     {
         <p role="status">@_message</p>
     }
     else
     {
-        <p>We'll write only when there is a new article. Unsubscribe any time, in one click.</p>
+        <p>@L["subs.text"]</p>
         <EditForm Model="Model" OnValidSubmit="SubmitAsync" FormName="blog-subscribe" Enhance class="post__form post__form--row">
             <DataAnnotationsValidator />
             <div style="position:absolute;left:-10000px;width:1px;height:1px;overflow:hidden" aria-hidden="true">
                 <label>Website <InputText @bind-Value="Model!.Website" tabindex="-1" autocomplete="off" /></label>
             </div>
             <div class="field">
-                <label for="bs-email">Email</label>
+                <label for="bs-email">@L["subs.email"]</label>
                 <InputText id="bs-email" type="email" @bind-Value="Model!.Email" autocomplete="email" />
-                <ValidationMessage For="() => Model!.Email" />
+                <BlogFieldError Field="Email" />
             </div>
-            <button type="submit" class="btn btn-primary">Subscribe</button>
+            <button type="submit" class="btn btn-primary">@L["subs.button"]</button>
         </EditForm>
     }
 </section>
@@ -38,16 +39,16 @@
 
     private async Task SubmitAsync()
     {
-        const string asked = "Check your inbox: we sent you a link to confirm.";
+        var asked = L["subs.asked"];
         if (!string.IsNullOrWhiteSpace(Model!.Website)) { _message = asked; return; }
-        _message = Readers.TooMany(Http) ? "Too many tries. Please wait a while and try again."
+        _message = Readers.TooMany(Http) ? L["subs.toomany"]
             : await Blog.SubscribeAsync(Model.Email, new Uri(Nav.Uri).AbsolutePath) ? asked
-            : "The confirmation email couldn't be sent. Please check the address or try again later.";
+            : L["subs.failed"];
     }
 
     public sealed class Input
     {
-        [Required, EmailAddress, StringLength(120)] public string Email { get; set; } = "";
+        [Required(ErrorMessage = "talk.v.email"), EmailAddress(ErrorMessage = "talk.v.email"), StringLength(120, ErrorMessage = "talk.v.email")] public string Email { get; set; } = "";
         public string? Website { get; set; }
     }
 }

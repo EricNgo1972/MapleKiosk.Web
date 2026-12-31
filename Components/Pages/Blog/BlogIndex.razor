@@ -55,6 +55,7 @@
             {
                 <li class="blog-card">
                     <a href="/blog/@p.Slug">
+                        @if (p.Image is not null) { <img src="@p.Image" alt="" loading="lazy" /> }
                         <span class="blog-card__meta">@p.Product · @Day(p.Published, L) · @string.Format(L["blog.min"], p.ReadMinutes)</span>
                         <h2>@p.Title</h2>
                         <p>@p.Summary</p>
