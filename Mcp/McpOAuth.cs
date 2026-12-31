@@ -35,8 +35,19 @@ public static class McpOAuth
     /// </summary>
     public static string ClientLabel(string? clientId) =>
         string.Equals(clientId, ClaudeCodeClientId, StringComparison.Ordinal) ? "Claude Code"
+        : IsMuse(clientId) ? "Muse (Meta)"
         : Uri.TryCreate(clientId, UriKind.Absolute, out var uri) ? uri.Host
         : clientId ?? "";
+
+    /// <summary>
+    /// Meta's Muse has no metadata document: its owner types this client ID in the app. Sign-in can only return to Muse's
+    /// own addresses. It gets the article tools alone (<see cref="McpBearerAuthenticationHandler.FullAccess"/>): Meta may
+    /// use what a connector returns to improve its AI, so nothing a guest or reader wrote goes to it.
+    /// </summary>
+    public const string MuseClientId = "muse";
+    public static readonly McpClientMetadata Muse = new(MuseClientId, "Muse (Meta)",
+        ["https://agent.meta.ai/api/hatch/oauth/callback", "https://muse.ai/api/hatch/oauth/callback"], "none");
+    public static bool IsMuse(string? clientId) => string.Equals(clientId, MuseClientId, StringComparison.Ordinal);
 
     /// <summary>A new code or token: 256 random bits, base64url. Only its <see cref="Hash"/> is ever stored.</summary>
     public static string NewSecret() => Base64Url(RandomNumberGenerator.GetBytes(32));

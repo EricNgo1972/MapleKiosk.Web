@@ -367,4 +367,55 @@ public sealed class SiteMcpTests : IAsyncLifetime
         Assert.Equal(Staff, (await _app.Services.GetRequiredService<BlogService>().GetAsync("hello"))!.UpdatedBy);
         Assert.Contains("card-disputes-nail-salons", (await CallAsync(agent, "list_blog_posts")).Text);
     }
+
+    [Fact]
+    public async Task Muse_writes_articles_and_reaches_nothing_else()
+    {
+        var id = await GuestWritesAsync();
+        var form = AuthorizeRequest("https://agent.meta.ai/api/hatch/oauth/callback");
+        form["client_id"] = "muse";
+        await _browser.GetAsync($"/test-login?email={Staff}&role=Admin");
+        var html = await _browser.GetStringAsync(QueryHelpers.AddQueryString("/oauth/authorize", form));
+        Assert.Contains("write blog articles", html);
+        Assert.DoesNotContain("read the messages guests leave", html);
+        var fields = Regex.Matches(html, "<input type=\"hidden\" name=\"([^\"]*)\" value=\"([^\"]*)\"")
+            .ToDictionary(m => WebUtility.HtmlDecode(m.Groups[1].Value), m => WebUtility.HtmlDecode(m.Groups[2].Value));
+        fields["decision"] = "approve";
+        var back = (await _browser.PostAsync("/oauth/authorize", new FormUrlEncodedContent(fields))).Headers.Location!;
+        Assert.StartsWith("https://agent.meta.ai/api/hatch/oauth/callback?code=", back.ToString());
+        var token = await TokenAsync(("grant_type", "authorization_code"), ("code", QueryHelpers.ParseQuery(back.Query)["code"]!),
+            ("redirect_uri", "https://agent.meta.ai/api/hatch/oauth/callback"), ("client_id", "muse"), ("code_verifier", Verifier));
+
+        await using var muse = await McpClient.CreateAsync(new HttpClientTransport(new HttpClientTransportOptions
+        {
+            Endpoint = new Uri(_url + "/mcp"), TransportMode = HttpTransportMode.StreamableHttp,
+            AdditionalHeaders = new Dictionary<string, string> { ["Authorization"] = "Bearer " + S(token, "access_token") },
+        }));
+        Assert.Equal(["get_blog_post", "list_blog_posts", "publish_blog_post", "save_blog_post"], (await muse.ListToolsAsync()).Select(t => t.Name).Order());
+        Assert.False((await CallAsync(muse, "save_blog_post", ("slug", "by-muse"), ("title", "T"), ("summary", "S."), ("body", "B."))).Error);
+        // Named anyway, a hidden tool is refused.
+        foreach (var (tool, args) in new (string, (string, object?)[])[]
+        {
+            ("list_guest_messages", []), ("get_guest_message", [("id", id)]), ("reply_to_guest", [("id", id), ("text", "Hi")]),
+            ("list_blog_comments", []), ("email_blog_post", [("slug", "by-muse")]),
+        })
+        {
+            string said;
+            try { var r = await CallAsync(muse, tool, args); Assert.True(r.Error); said = r.Text; }
+            catch (ModelContextProtocol.McpException e) { said = e.Message; }
+            Assert.DoesNotContain("lan@example.com", said);
+        }
+        Assert.Empty(_sender.Sent);
+    }
+
+    [Fact]
+    public async Task Muse_can_only_return_to_its_own_address()
+    {
+        await _browser.GetAsync($"/test-login?email={Staff}&role=Admin");
+        var form = AuthorizeRequest("https://evil.example/api/hatch/oauth/callback");
+        form["client_id"] = "muse";
+        using var r = await _browser.GetAsync(QueryHelpers.AddQueryString("/oauth/authorize", form));
+        Assert.Null(r.Headers.Location);
+        Assert.Contains("redirect URI is not one", await r.Content.ReadAsStringAsync());
+    }
 }

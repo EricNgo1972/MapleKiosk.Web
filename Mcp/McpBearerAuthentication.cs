@@ -43,6 +43,9 @@ public sealed class McpBearerAuthenticationHandler(
 {
     public const string SchemeName = "McpBearer";
 
+    /// <summary>The role of an agent that may use every tool; without it, only the ones that write articles.</summary>
+    public const string FullAccess = "McpFull";
+
     protected override async Task<AuthenticateResult> HandleAuthenticateAsync()
     {
         // An agent gets plain status codes, not the site's /not-found page in their place.
@@ -68,6 +71,7 @@ public sealed class McpBearerAuthenticationHandler(
         [
             new Claim(ClaimTypes.Name, token.Email),
             new Claim(ClaimTypes.Email, token.Email),
+            .. McpOAuth.IsMuse(token.ClientId) ? Array.Empty<Claim>() : [new Claim(ClaimTypes.Role, FullAccess)],
         ], SchemeName)), SchemeName));
     }
 

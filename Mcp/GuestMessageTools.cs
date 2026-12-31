@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Security.Claims;
 using MapleKiosk.Web.Assistant;
 using MapleKiosk.Web.Services;
+using Microsoft.AspNetCore.Authorization;
 using ModelContextProtocol.Server;
 
 namespace MapleKiosk.Web.Mcp;
@@ -16,7 +17,7 @@ public sealed record GuestMessageDetail(string Id, string Status, GuestContact? 
     bool TranscriptCut, string Page);
 
 /// <summary>The tools of /mcp. Reading and answering only: nothing here deletes, or writes to an address the guest didn't leave.</summary>
-[McpServerToolType]
+[McpServerToolType, Authorize(Roles = McpBearerAuthenticationHandler.FullAccess)]
 public sealed class GuestMessageTools(GuestInbox inbox, ChatLog chats, IHttpContextAccessor http)
 {
     private const int MaxLines = 100;

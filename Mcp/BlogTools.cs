@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Security.Claims;
 using MapleKiosk.Web.Services;
+using Microsoft.AspNetCore.Authorization;
 using ModelContextProtocol.Server;
 
 namespace MapleKiosk.Web.Mcp;
@@ -58,6 +59,7 @@ public sealed class BlogTools(BlogService blog, IHttpContextAccessor http)
         return published ? $"Published: {BlogService.Url(slug.Trim())}. Subscribers are not emailed until email_blog_post." : "Taken off the blog; it is a draft again.";
     });
 
+    [Authorize(Roles = McpBearerAuthenticationHandler.FullAccess)]
     [McpServerTool(Name = "email_blog_post", ReadOnly = false, Destructive = false, Idempotent = true, OpenWorld = true)]
     [Description("Email a published article to everyone who subscribed. It can't be taken back, so check the article first. Calling it again only " +
                  "reaches subscribers who haven't had this article.")]
@@ -68,6 +70,7 @@ public sealed class BlogTools(BlogService blog, IHttpContextAccessor http)
         return $"{r.Subscribers} subscribers: sent to {r.Sent}, already had it {r.AlreadyHadIt}, failed {r.Failed}." + (r.Failed > 0 ? " Call again later to retry the failed ones." : "");
     });
 
+    [Authorize(Roles = McpBearerAuthenticationHandler.FullAccess)]
     [McpServerTool(Name = "list_blog_comments", ReadOnly = true, OpenWorld = false, UseStructuredContent = true)]
     [Description("Readers' comments, newest first. Pending ones are hidden from the public until approved. Private questions from readers are in list_guest_messages.")]
     public Task<BlogCommentList> Comments([Description("pending (default), approved, rejected or all.")] string status = CommentStatus.Pending,
@@ -78,11 +81,13 @@ public sealed class BlogTools(BlogService blog, IHttpContextAccessor http)
         return new BlogCommentList(await blog.CommentsAsync(s == "all" ? null : s, slug, 100, ct));
     });
 
+    [Authorize(Roles = McpBearerAuthenticationHandler.FullAccess)]
     [McpServerTool(Name = "moderate_blog_comment", ReadOnly = false, Destructive = false, Idempotent = true, OpenWorld = true)]
     [Description("Show a reader's comment under the article, or keep it hidden. Approve honest comments, critical ones too; reject spam, insults and personal details.")]
     public Task<string> Moderate([Description(CommentHelp)] string id, [Description("true shows it, false hides it.")] bool approve, CancellationToken ct = default) =>
         McpTools.Run(async () => { await blog.ModerateAsync(id, approve, ct); return approve ? "Approved: it shows under the article." : "Rejected: it stays hidden."; });
 
+    [Authorize(Roles = McpBearerAuthenticationHandler.FullAccess)]
     [McpServerTool(Name = "reply_to_blog_comment", ReadOnly = false, Destructive = false, Idempotent = true, OpenWorld = true)]
     [Description("Answer a comment publicly as MapleKiosk. It approves the comment, and emails the reader if they left an address.")]
     public Task<string> Reply([Description(CommentHelp)] string id, [Description("The answer, plain text, at most 2000 characters.")] string text, CancellationToken ct = default) =>

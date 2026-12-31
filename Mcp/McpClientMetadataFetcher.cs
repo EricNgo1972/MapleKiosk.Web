@@ -34,6 +34,8 @@ public sealed class McpClientMetadataFetcher
     /// <summary>The validated document, or the reason it cannot be used. Never throws for a bad client.</summary>
     public async Task<(McpClientMetadata? Doc, string? Error)> GetAsync(string? clientId, CancellationToken ct)
     {
+        if (McpOAuth.IsMuse(clientId)) return (McpOAuth.Muse, null);
+
         if (!McpOAuth.IsTrustedClientId(clientId, TrustedClientHosts))
             return (null, "Unknown client. Only clients identified by a metadata document on a trusted host can connect.");
 
