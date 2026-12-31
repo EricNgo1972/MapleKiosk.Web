@@ -373,7 +373,15 @@ public sealed class SiteMcpTests : IAsyncLifetime
     {
         var id = await GuestWritesAsync();
         var form = AuthorizeRequest("https://agent.meta.ai/api/hatch/oauth/callback");
-        form["client_id"] = "muse";
+        // Registers itself first, with the metadata Muse sends.
+        using (var r = await _browser.PostAsync("/oauth/register", new StringContent("""
+            {"client_name":"Muse","redirect_uris":["https://agent.meta.ai/api/hatch/oauth/callback"],"grant_types":["authorization_code","refresh_token"],
+             "response_types":["code"],"token_endpoint_auth_method":"none","scope":"mcp offline_access","something_new":1}
+            """, new MediaTypeHeaderValue("application/json"))))
+        {
+            Assert.Equal(HttpStatusCode.Created, r.StatusCode);
+            form["client_id"] = S(JsonDocument.Parse(await r.Content.ReadAsStringAsync()).RootElement, "client_id");
+        }
         await _browser.GetAsync($"/test-login?email={Staff}&role=Admin");
         var html = await _browser.GetStringAsync(QueryHelpers.AddQueryString("/oauth/authorize", form));
         Assert.Contains("write blog articles", html);
@@ -417,5 +425,22 @@ public sealed class SiteMcpTests : IAsyncLifetime
         using var r = await _browser.GetAsync(QueryHelpers.AddQueryString("/oauth/authorize", form));
         Assert.Null(r.Headers.Location);
         Assert.Contains("redirect URI is not one", await r.Content.ReadAsStringAsync());
+    }
+
+    [Theory]
+    [InlineData("{\"redirect_uris\":[\"https://agent.meta.ai/api/hatch/oauth/callback\"],\"client_name\":\"Muse\"}", true)]
+    [InlineData("{\"redirect_uris\":[\"https://agent.meta.ai/api/hatch/oauth/callback\",\"https://evil.example/cb\"]}", false)]
+    [InlineData("{\"redirect_uris\":[\"https://claude.ai/api/mcp/auth_callback\"]}", false)]
+    [InlineData("{\"redirect_uris\":[]}", false)]
+    [InlineData("[1]", false)]
+    [InlineData("not json", false)]
+    public async Task Only_Muse_can_register_itself(string body, bool welcome)
+    {
+        var server = JsonDocument.Parse(await _browser.GetStringAsync("/.well-known/oauth-authorization-server")).RootElement;
+        using var r = await _browser.PostAsync(S(server, "registration_endpoint"), new StringContent(body, new MediaTypeHeaderValue("application/json")));
+        Assert.Equal(welcome ? HttpStatusCode.Created : HttpStatusCode.BadRequest, r.StatusCode);
+        var answer = JsonDocument.Parse(await r.Content.ReadAsStringAsync()).RootElement;
+        if (welcome) Assert.Equal(("muse", "none"), (S(answer, "client_id"), S(answer, "token_endpoint_auth_method")));
+        else Assert.False(answer.TryGetProperty("client_id", out _));
     }
 }
