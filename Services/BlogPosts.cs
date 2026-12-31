@@ -4,8 +4,9 @@ namespace MapleKiosk.Web.Services;
 /// this list holds only hand-made ones, each a page under Components/Pages/Blog plus a line in sitemap.xml.</summary>
 /// <param name="Slug">Route under /blog: "card-disputes" → /blog/card-disputes.</param>
 /// <param name="Product">The product it is about (MapleSPA, ...), shown as its label.</param>
+/// <param name="Language">The language it is written in: en, fr, vi or ru.</param>
 /// <param name="ProductSlug">That product's page ("nails"), linked from the post.</param>
-public record BlogPost(string Slug, string Title, string Summary, DateOnly Published, string Product, string ProductSlug, int ReadMinutes);
+public record BlogPost(string Slug, string Title, string Summary, DateOnly Published, string Product, string ProductSlug, int ReadMinutes, string Language = "en");
 
 public static class BlogPosts
 {

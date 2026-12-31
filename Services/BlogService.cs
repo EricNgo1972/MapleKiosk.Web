@@ -11,12 +11,12 @@ namespace MapleKiosk.Web.Services;
 
 /// <summary>An article kept in the site database. <see cref="PublishedAt"/> null = a draft, seen only by the team.</summary>
 public sealed record StoredPost(string Slug, string Title, string Summary, string Body, string ProductSlug, string? Image,
-    DateTimeOffset? PublishedAt, DateTimeOffset UpdatedAt, string UpdatedBy)
+    DateTimeOffset? PublishedAt, DateTimeOffset UpdatedAt, string UpdatedBy, string Language)
 {
     public BlogPost Card => new(Slug, Title, Summary,
         DateOnly.FromDateTime(LocalClock.Now(PublishedAt ?? UpdatedAt).DateTime),
         SiteProducts.All.FirstOrDefault(p => p.Slug == ProductSlug)?.Name ?? "MapleKiosk", ProductSlug,
-        Math.Max(1, (int)Math.Round(Body.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).Length / 200.0)));
+        Math.Max(1, (int)Math.Round(Body.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).Length / 200.0)), Language);
 }
 
 public static class CommentStatus
@@ -40,6 +40,7 @@ public sealed record MailingResult(int Subscribers, int Sent, int Failed, int Al
 public sealed partial class BlogService(SiteDb db, IGuestSender sender, ILogger<BlogService> logger)
 {
     public const int MaxComment = 2000;
+    public static readonly string[] Languages = ["en", "fr", "vi", "ru"];
     private static readonly string[] ReservedSlugs = ["confirm", "unsubscribe", "sitemap"];
     private static readonly TimeSpan ConfirmAgainAfter = TimeSpan.FromHours(1);
 
@@ -51,7 +52,7 @@ public sealed partial class BlogService(SiteDb db, IGuestSender sender, ILogger<
 
     // ---- articles ----
 
-    private const string PostColumns = "slug, title, summary, body, product, image, published_at, updated_at, updated_by";
+    private const string PostColumns = "slug, title, summary, body, product, image, published_at, updated_at, updated_by, lang";
 
     /// <summary>Stored articles, newest first (drafts by last change).</summary>
     public Task<List<StoredPost>> StoredAsync(bool drafts, CancellationToken ct = default) => db.QueryAsync(
@@ -73,7 +74,7 @@ public sealed partial class BlogService(SiteDb db, IGuestSender sender, ILogger<
 
     /// <summary>Creates a draft, or changes an article: fields left null stay as they are. A published one changes at once.</summary>
     public async Task<StoredPost> SaveAsync(string slug, string? title, string? summary, string? body, string? product, string? image,
-        string by, CancellationToken ct)
+        string? language, string by, CancellationToken ct)
     {
         slug = slug.Trim();
         if (slug.Length > 80 || !SlugShape().IsMatch(slug)) throw new ToolRequestException("slug: lower-case words joined by dashes, at most 80 characters, e.g. fewer-no-shows.");
@@ -84,19 +85,20 @@ public sealed partial class BlogService(SiteDb db, IGuestSender sender, ILogger<
         var p = new StoredPost(slug,
             Text("title", title ?? old?.Title, 120), Text("summary", summary ?? old?.Summary, 300), Text("body", body ?? old?.Body, 60_000),
             (product ?? old?.ProductSlug ?? "").Trim(), (image ?? old?.Image)?.Trim() is { Length: > 0 } i ? i : null,
-            old?.PublishedAt, DateTimeOffset.UtcNow, by);
+            old?.PublishedAt, DateTimeOffset.UtcNow, by, (language ?? old?.Language ?? "en").Trim().ToLowerInvariant());
+        if (!Languages.Contains(p.Language)) throw new ToolRequestException($"language is one of: {string.Join(", ", Languages)}.");
         if (p.ProductSlug != "" && SiteProducts.All.All(x => x.Slug != p.ProductSlug))
             throw new ToolRequestException($"product is blank or one of: {string.Join(", ", SiteProducts.All.Select(x => x.Slug))}.");
         if (p.Image is not null && !BlogMarkdown.OnThisSite(p.Image))
             throw new ToolRequestException("image is a path on this site, such as /img/blog/card-disputes.png.");
 
         await db.ExecAsync("""
-            INSERT INTO blog_posts (slug, title, summary, body, product, image, created_at, updated_at, updated_by)
-            VALUES ($slug, $title, $summary, $body, $product, $image, $now, $now, $by)
+            INSERT INTO blog_posts (slug, title, summary, body, product, image, created_at, updated_at, updated_by, lang)
+            VALUES ($slug, $title, $summary, $body, $product, $image, $now, $now, $by, $lang)
             ON CONFLICT(slug) DO UPDATE SET title = $title, summary = $summary, body = $body, product = $product, image = $image,
-                updated_at = $now, updated_by = $by;
+                updated_at = $now, updated_by = $by, lang = $lang;
             """, ct, ("$slug", slug), ("$title", p.Title), ("$summary", p.Summary), ("$body", p.Body), ("$product", p.ProductSlug),
-            ("$image", (object?)p.Image ?? DBNull.Value), ("$now", Iso(p.UpdatedAt)), ("$by", by));
+            ("$image", (object?)p.Image ?? DBNull.Value), ("$now", Iso(p.UpdatedAt)), ("$by", by), ("$lang", p.Language));
         return p;
     }
 
@@ -118,7 +120,7 @@ public sealed partial class BlogService(SiteDb db, IGuestSender sender, ILogger<
     }
 
     private static StoredPost ReadPost(SqliteDataReader r) => new(r.GetString(0), r.GetString(1), r.GetString(2), r.GetString(3),
-        r.GetString(4), Str(r, 5), Str(r, 6) is { } at ? Time(at) : null, Time(r.GetString(7)), r.GetString(8));
+        r.GetString(4), Str(r, 5), Str(r, 6) is { } at ? Time(at) : null, Time(r.GetString(7)), r.GetString(8), r.GetString(9));
 
     // ---- comments ----
 

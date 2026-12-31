@@ -86,7 +86,7 @@
     // the localized home so we never link to a non-existent localized route. App.razor lists these
     // pages' four languages for search engines (hreflang).
     internal static readonly HashSet<string> LocalizedPaths =
-        new(new[] { "", "privacy", "terms", "tos", "shop", "phone-line", "contact" }
+        new(new[] { "", "privacy", "terms", "tos", "shop", "phone-line", "contact", "blog" }
             .Concat(SiteProducts.All.Select(p => p.Slug))
             .Concat(SiteProducts.In(ProductGroup.Trade).Select(p => $"{p.Slug}/pricing")));
 
@@ -119,6 +119,7 @@
         var segs = rel.Split('/', StringSplitOptions.RemoveEmptyEntries).ToList();
         if (segs.Count > 0 && segs[0] is "fr" or "vi" or "ru") segs.RemoveAt(0);
         var basePath = string.Join('/', segs);
+        if (basePath.StartsWith("blog/")) basePath = "blog"; // an article has one language: go to the other language's list
         if (!LocalizedPaths.Contains(basePath)) basePath = "";
         if (culture == "en") return basePath == "" ? "/" : $"/{basePath}";
         return basePath == "" ? $"/{culture}" : $"/{culture}/{basePath}";

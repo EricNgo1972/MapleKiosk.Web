@@ -40,7 +40,7 @@
             {
                 <li @key="p.Slug">
                     <div class="adm-row" style="cursor:default">
-                        <span class="adm-row__main"><strong><a href="/blog/@p.Slug" target="_blank">@p.Title</a></strong><small>@(p.PublishedAt is null ? "Draft" : "Published") · @p.UpdatedBy</small></span>
+                        <span class="adm-row__main"><strong><a href="/blog/@p.Slug" target="_blank">@p.Title</a></strong><small>@(p.PublishedAt is null ? "Draft" : "Published") · @p.Language.ToUpperInvariant() · @p.UpdatedBy</small></span>
                         <button type="button" class="btn btn-ghost onb-small" @onclick="() => Do(() => Blog.PublishAsync(p.Slug, p.PublishedAt is null, default))">@(p.PublishedAt is null ? "Publish" : "Unpublish")</button>
                     </div>
                 </li>

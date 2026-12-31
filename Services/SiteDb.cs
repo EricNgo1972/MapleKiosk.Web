@@ -10,7 +10,7 @@ namespace MapleKiosk.Web.Services;
 /// </summary>
 public sealed class SiteDb
 {
-    private const int SchemaVersion = 4;
+    private const int SchemaVersion = 5;
 
     private readonly string _connection;
 
@@ -143,6 +143,11 @@ public sealed class SiteDb
                     PRIMARY KEY (slug, email)
                 );
                 """);
+        }
+        if (version < 5)
+        {
+            // The language an article is written in: /blog, /fr/blog, /vi/blog and /ru/blog each list their own.
+            Exec(db, "ALTER TABLE blog_posts ADD COLUMN lang TEXT NOT NULL DEFAULT 'en';");
         }
         if (version < SchemaVersion) Exec(db, $"PRAGMA user_version={SchemaVersion};");
     }

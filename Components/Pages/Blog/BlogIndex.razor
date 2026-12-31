@@ -1,36 +1,64 @@
 @page "/blog"
+@page "/fr/blog"
+@page "/vi/blog"
+@page "/ru/blog"
 @inject NavigationManager Nav
 @inject BlogService Blog
+@inject LocalizationService L
 
-@* The blog: articles for owners, in English. Posts come from the site database (posted over /mcp, shown by
-   BlogArticle) and from hand-made pages (BlogPosts). *@
+@* The blog: articles for owners. Each language's page lists only the articles written in it, all or one month's
+   (?month=2026-12). Posts come from the site database (posted over /mcp, shown by BlogArticle) and from hand-made
+   pages (BlogPosts). *@
 
-<PageTitle>Blog — MapleKiosk</PageTitle>
+<PageTitle>@L["foot.blog"] — MapleKiosk</PageTitle>
 <HeadContent>
-    <meta name="description" content="Articles for coffee shop, restaurant, nail salon and garage owners: running the business, getting paid, and what MapleKiosk does about it." />
-    <meta property="og:title" content="MapleKiosk blog" />
+    <meta name="description" content="@L["blog.desc"]" />
+    <meta property="og:title" content="@($"{L["foot.blog"]} — MapleKiosk")" />
     <meta property="og:url" content="@Nav.Uri" />
 </HeadContent>
 
 <NavBar />
 
 <main class="blog">
-    <Breadcrumbs Current="Blog" />
+    <Breadcrumbs Current="@L["foot.blog"]" />
     <div class="container">
         <header class="blog__head">
-            <h1>Blog</h1>
-            <p>For owners of coffee shops, restaurants, nail salons and garages: running the business, getting paid, and how our software helps.</p>
+            <h1>@L["foot.blog"]</h1>
+            <p>@L["blog.lead"]</p>
         </header>
 
+        @if (_posts.Count > 0)
+        {
+            <nav class="blog__months" aria-label="@L["blog.months"]">
+                <span>@L["blog.months"]:</span>
+                <a href="@Here" aria-current="@(_month is null ? "page" : null)">@L["blog.all"] (@_posts.Count)</a>
+                @foreach (var m in _posts.GroupBy(p => MonthOf(p.Published)))
+                {
+                    <a href="@($"{Here}?month={m.Key}")" aria-current="@(_month == m.Key ? "page" : null)">@MonthName(m.First().Published) (@m.Count())</a>
+                }
+            </nav>
+        }
+        else if (_others.Count > 0)
+        {
+            <p class="blog__none">@L["blog.none"]</p>
+            <nav class="blog__months" aria-label="@L["blog.other"]">
+                <span>@L["blog.other"]</span>
+                @foreach (var o in _others)
+                {
+                    <a href="@BlogIn(o)" lang="@o">@Names[o]</a>
+                }
+            </nav>
+        }
+
         <ul class="blog__list">
-            @foreach (var p in _posts)
+            @foreach (var p in _posts.Where(p => _month is null || MonthOf(p.Published) == _month))
             {
                 <li class="blog-card">
                     <a href="/blog/@p.Slug">
-                        <span class="blog-card__meta">@p.Product · @p.Published.ToString("MMMM d, yyyy") · @p.ReadMinutes min read</span>
+                        <span class="blog-card__meta">@p.Product · @Day(p.Published, L) · @string.Format(L["blog.min"], p.ReadMinutes)</span>
                         <h2>@p.Title</h2>
                         <p>@p.Summary</p>
-                        <span class="blog-card__more">Read the article <span aria-hidden="true">→</span></span>
+                        <span class="blog-card__more">@L["blog.read"] <span aria-hidden="true">→</span></span>
                     </a>
                 </li>
             }
@@ -39,12 +67,40 @@
     </div>
 </main>
 
-<TrialForm Culture="en" />
+<TrialForm Culture="@L.Culture" />
 <Footer />
 <MobileCta />
 
 @code {
-    private List<BlogPost> _posts = [];
+    private static readonly Dictionary<string, string> Names = new()
+    { ["en"] = "English", ["fr"] = "Français", ["vi"] = "Tiếng Việt", ["ru"] = "Русский" };
 
-    protected override async Task OnInitializedAsync() => _posts = await Blog.PublishedAsync();
+    [SupplyParameterFromQuery(Name = "month")] private string? Month { get; set; }
+    private List<BlogPost> _posts = [];
+    private List<string> _others = [];
+    private string? _month; // null = every month
+
+    private string Here => BlogIn(L.Culture);
+    private static string BlogIn(string language) => language == "en" ? "/blog" : $"/{language}/blog";
+
+    protected override async Task OnInitializedAsync()
+    {
+        // Before the first await: the menu renders while the articles load.
+        L.SetCulture(new Uri(Nav.Uri).AbsolutePath.Trim('/').Split('/')[0]);
+        var all = await Blog.PublishedAsync();
+        _posts = all.Where(p => p.Language == L.Culture).ToList();
+        _others = BlogService.Languages.Where(l => l != L.Culture && all.Any(p => p.Language == l)).ToList();
+        _month = _posts.Any(p => MonthOf(p.Published) == Month) ? Month : null;
+    }
+
+    private static string MonthOf(DateOnly day) => day.ToString("yyyy-MM", System.Globalization.CultureInfo.InvariantCulture);
+
+    private string MonthName(DateOnly day)
+    {
+        var name = day.ToString("Y", L.CultureInfo);
+        return char.ToUpper(name[0], L.CultureInfo) + name[1..];
+    }
+
+    internal static string Day(DateOnly day, LocalizationService l) =>
+        day.ToString(l.Culture switch { "en" => "MMMM d, yyyy", "vi" => "d MMMM, yyyy", _ => "d MMMM yyyy" }, l.CultureInfo);
 }

@@ -5,9 +5,9 @@ using ModelContextProtocol.Server;
 
 namespace MapleKiosk.Web.Mcp;
 
-public sealed record BlogPostSummary(string Slug, string Title, string Summary, string Status, string? Product, string Url, bool Editable);
+public sealed record BlogPostSummary(string Slug, string Title, string Summary, string Status, string? Product, string Language, string Url, bool Editable);
 public sealed record BlogPostList(int EmailSubscribers, IReadOnlyList<BlogPostSummary> Posts);
-public sealed record BlogPostDetail(string Slug, string Title, string Summary, string Body, string Product, string? Image, string Status, string Url);
+public sealed record BlogPostDetail(string Slug, string Title, string Summary, string Body, string Product, string? Image, string Language, string Status, string Url);
 public sealed record BlogCommentList(IReadOnlyList<BlogComment> Comments);
 
 /// <summary>The blog on /mcp: write and publish articles, email them to subscribers, and answer readers' comments. Nothing deletes.</summary>
@@ -20,20 +20,20 @@ public sealed class BlogTools(BlogService blog, IHttpContextAccessor http)
     [McpServerTool(Name = "list_blog_posts", ReadOnly = true, OpenWorld = false, UseStructuredContent = true)]
     [Description("Every article on the MapleKiosk blog, drafts included, and how many readers subscribe by email.")]
     public Task<BlogPostList> List(CancellationToken ct = default) => McpTools.Run(async () => new BlogPostList(await blog.SubscriberCountAsync(ct),
-        (await blog.StoredAsync(drafts: true, ct)).Select(p => new BlogPostSummary(p.Slug, p.Title, p.Summary, Status(p), p.Card.Product, BlogService.Url(p.Slug), true))
-        .Concat(BlogPosts.All.Select(p => new BlogPostSummary(p.Slug, p.Title, p.Summary, "published", p.Product, BlogService.Url(p.Slug), false))).ToList()));
+        (await blog.StoredAsync(drafts: true, ct)).Select(p => new BlogPostSummary(p.Slug, p.Title, p.Summary, Status(p), p.Card.Product, p.Language, BlogService.Url(p.Slug), true))
+        .Concat(BlogPosts.All.Select(p => new BlogPostSummary(p.Slug, p.Title, p.Summary, "published", p.Product, p.Language, BlogService.Url(p.Slug), false))).ToList()));
 
     [McpServerTool(Name = "get_blog_post", ReadOnly = true, OpenWorld = false, UseStructuredContent = true)]
     [Description("One article in full, as Markdown. Read it before changing it.")]
     public Task<BlogPostDetail> Get([Description(SlugHelp)] string slug, CancellationToken ct = default) => McpTools.Run(async () =>
     {
         var p = await blog.GetAsync(slug.Trim(), ct) ?? throw new ToolRequestException("No editable article with that slug. See list_blog_posts.");
-        return new BlogPostDetail(p.Slug, p.Title, p.Summary, p.Body, p.ProductSlug, p.Image, Status(p), BlogService.Url(p.Slug));
+        return new BlogPostDetail(p.Slug, p.Title, p.Summary, p.Body, p.ProductSlug, p.Image, p.Language, Status(p), BlogService.Url(p.Slug));
     });
 
     [McpServerTool(Name = "save_blog_post", ReadOnly = false, Destructive = true, Idempotent = true, OpenWorld = false)]
     [Description("Write a new article (saved as a draft; then publish_blog_post) or change one. When changing, leave out what stays the same; " +
-                 "a published article changes at once. English, for owners of coffee shops, restaurants, nail salons and garages. State only what is " +
+                 "a published article changes at once. For owners of coffee shops, restaurants, nail salons and garages. State only what is " +
                  "true of the product; no invented figures or customer quotes.")]
     public Task<string> Save(
         [Description("Lower-case words joined by dashes, e.g. fewer-no-shows. An existing slug changes that article.")] string slug,
@@ -42,9 +42,10 @@ public sealed class BlogTools(BlogService blog, IHttpContextAccessor http)
         [Description("The article in Markdown, without the title. Use ## for sections. HTML is not allowed.")] string? body = null,
         [Description("The product it is about: coffee, nails, restaurants, garage, ai-agent or gift-cards. Blank for none.")] string? product = null,
         [Description("A picture already on this site, as a path: /img/… or /media/…")] string? image = null,
+        [Description("The language it is written in: en (default for a new article), fr, vi or ru. It is listed only on that language's blog page.")] string? language = null,
         CancellationToken ct = default) => McpTools.Run(async () =>
     {
-        var p = await blog.SaveAsync(slug, title, summary, body, product, image, http.HttpContext?.User.FindFirst(ClaimTypes.Email)?.Value ?? "agent", ct);
+        var p = await blog.SaveAsync(slug, title, summary, body, product, image, language, http.HttpContext?.User.FindFirst(ClaimTypes.Email)?.Value ?? "agent", ct);
         return p.PublishedAt is null ? $"Saved as a draft. The team can read it at {BlogService.Url(p.Slug)} when signed in." : $"Saved; the change is live at {BlogService.Url(p.Slug)}.";
     });
 

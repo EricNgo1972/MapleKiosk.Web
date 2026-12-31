@@ -95,8 +95,10 @@ public sealed class BlogTests : IAsyncLifetime
         Directory.Delete(_root, recursive: true);
     }
 
-    private Task<StoredPost> WriteAsync(string slug = "fewer-no-shows", string body = "## Why\n\nBecause **deposits** work.") =>
-        Blog.SaveAsync(slug, "Fewer <no-shows>", "How deposits help.", body, "nails", null, By, default);
+    private SiteDb Db() => new(Path.Combine(ChatLog.DataFolder(_app.Services.GetRequiredService<IWebHostEnvironment>()), "maplekiosk.db"));
+
+    private Task<StoredPost> WriteAsync(string slug = "fewer-no-shows", string body = "## Why\n\nBecause **deposits** work.", string? language = null) =>
+        Blog.SaveAsync(slug, "Fewer <no-shows>", "How deposits help.", body, "nails", null, language, By, default);
 
     private async Task PublishedAsync(string slug = "fewer-no-shows") { await WriteAsync(slug); await Blog.PublishAsync(slug, true, default); }
 
@@ -151,10 +153,59 @@ public sealed class BlogTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Each_language_lists_its_own_articles()
+    {
+        await PublishedAsync();
+        await WriteAsync("khach-goi", language: "vi");
+        await Blog.PublishAsync("khach-goi", true, default);
+        await Blog.SaveAsync("khach-goi", "Tiêu đề", null, null, null, null, null, By, default); // a change keeps the language
+
+        var en = await _reader.GetStringAsync("/blog");
+        Assert.Contains("/blog/fewer-no-shows", en);
+        Assert.DoesNotContain("khach-goi", en);
+        var vi = await _reader.GetStringAsync("/vi/blog");
+        Assert.Contains("/blog/khach-goi", vi);
+        Assert.DoesNotContain("fewer-no-shows", vi);
+        var fr = WebUtility.HtmlDecode(await _reader.GetStringAsync("/fr/blog"));
+        Assert.Contains("Pas encore d'articles", fr);
+        Assert.DoesNotContain("blog-card", fr);
+
+        var article = await _reader.GetStringAsync("/blog/khach-goi");
+        Assert.Contains("lang=\"vi\"", article);
+        Assert.Contains("href=\"/vi/blog\"", article);
+        Assert.Contains("href=\"/fr/blog\"", article); // the language switch stays on the blog
+        await Assert.ThrowsAsync<ToolRequestException>(() => WriteAsync("hallo", language: "de"));
+    }
+
+    [Fact]
+    public async Task Articles_from_before_languages_were_kept_are_English()
+    {
+        await PublishedAsync();
+        await Db().ExecAsync("ALTER TABLE blog_posts DROP COLUMN lang; PRAGMA user_version=4;", default);
+        Db(); // opening it upgrades it
+        Assert.Equal("en", (await Blog.GetAsync("fewer-no-shows"))!.Language);
+    }
+
+    [Fact]
+    public async Task A_month_lists_only_its_articles()
+    {
+        await PublishedAsync(); // this month; the hand-made one is from December 2026
+        await Db().ExecAsync("UPDATE blog_posts SET published_at = '2026-11-15T12:00:00.0000000Z';", default);
+
+        var all = await _reader.GetStringAsync("/blog");
+        Assert.Contains("month=2026-11", all);
+        Assert.Contains("month=2026-12", all);
+        var november = await _reader.GetStringAsync("/blog?month=2026-11");
+        Assert.Contains("/blog/fewer-no-shows", november);
+        Assert.DoesNotContain(HandMade, november);
+        Assert.Contains(HandMade, await _reader.GetStringAsync("/blog?month=nonsense")); // an unknown month lists all
+    }
+
+    [Fact]
     public async Task Changing_one_field_keeps_the_others_and_stays_published()
     {
         await PublishedAsync();
-        var p = await Blog.SaveAsync("fewer-no-shows", "New title", null, null, null, null, By, default);
+        var p = await Blog.SaveAsync("fewer-no-shows", "New title", null, null, null, null, null, By, default);
         Assert.Equal(("New title", "How deposits help.", "nails"), (p.Title, p.Summary, p.ProductSlug));
         Assert.NotNull((await Blog.GetAsync("fewer-no-shows"))!.PublishedAt);
     }
@@ -167,7 +218,7 @@ public sealed class BlogTests : IAsyncLifetime
     [InlineData("ok", "nails", "https://evil.example/x.png")]
     [InlineData("ok", "nails", "//evil.example/x.png")]
     public async Task Refuses_what_cannot_be_an_article(string slug, string product, string? image) =>
-        await Assert.ThrowsAsync<ToolRequestException>(() => Blog.SaveAsync(slug, "t", "s", "b", product, image, By, default));
+        await Assert.ThrowsAsync<ToolRequestException>(() => Blog.SaveAsync(slug, "t", "s", "b", product, image, null, By, default));
 
     [Theory]
     [InlineData("<script>alert(1)</script>", "<script")]

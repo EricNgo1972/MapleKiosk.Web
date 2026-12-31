@@ -1,6 +1,6 @@
 @page "/blog/{Slug}"
 @inject BlogService Blog
-@inject NavigationManager Nav
+@inject LocalizationService L
 
 @* An article from the site database, posted over /mcp. A hand-made article is its own page and wins over this route.
    A draft shows to the team only, to read before it is published. *@
@@ -29,17 +29,17 @@
 
 <NavBar />
 
-<main class="blog post">
+<main class="blog post" lang="@p.Language">
     <nav class="crumbs" aria-label="Breadcrumb">
         <div class="container">
-            <a href="/">Home</a><span aria-hidden="true">›</span><a href="/blog">Blog</a><span aria-hidden="true">›</span><span aria-current="page">@p.Title</span>
+            <a href="@L.Path(L.Culture)">@L["crumb.home"]</a><span aria-hidden="true">›</span><a href="@In("blog")">@L["foot.blog"]</a><span aria-hidden="true">›</span><span aria-current="page">@p.Title</span>
         </div>
     </nav>
 
     <div class="container post__wrap">
         @if (p.PublishedAt is null) { <p class="adm-banner">Draft: only the team can see this page.</p> }
         <header class="post__head">
-            <span class="blog-card__meta">@if (_card.ProductSlug != "") { <a href="/@_card.ProductSlug">@_card.Product</a> } else { @_card.Product } · @_card.Published.ToString("MMMM d, yyyy") · @_card.ReadMinutes min read</span>
+            <span class="blog-card__meta">@if (_card.ProductSlug != "") { <a href="@In(_card.ProductSlug)">@_card.Product</a> } else { @_card.Product } · @BlogIndex.Day(_card.Published, L) · @string.Format(L["blog.min"], _card.ReadMinutes)</span>
             <h1>@p.Title</h1>
             <p class="post__lede">@p.Summary</p>
         </header>
@@ -48,11 +48,11 @@
         <article class="post__body">@((MarkupString)BlogMarkdown.ToHtml(p.Body))</article>
 
         <aside class="post__cta">
-            <h2>See it for yourself</h2>
-            <p>Book a 15-minute demo@(_card.ProductSlug == "" ? "" : $" of {_card.Product}").</p>
+            <h2>@L["blog.cta.title"]</h2>
+            <p>@L["blog.cta.text"]</p>
             <div class="post__ctas">
-                <a class="btn btn-primary" href="javascript:void(0)" data-open-trial>Book a demo</a>
-                @if (_card.ProductSlug != "") { <a class="btn btn-ghost" href="/@_card.ProductSlug">About @_card.Product</a> }
+                <a class="btn btn-primary" href="javascript:void(0)" data-open-trial>@L["nav.cta"]</a>
+                @if (_card.ProductSlug != "") { <a class="btn btn-ghost" href="@In(_card.ProductSlug)">@string.Format(L["blog.about"], _card.Product)</a> }
             </div>
         </aside>
 
@@ -61,11 +61,11 @@
             <BlogTalk Slug="@p.Slug" />
             <BlogSubscribe />
         }
-        <p class="post__back"><a href="/blog">← All articles</a></p>
+        <p class="post__back"><a href="@In("blog")">← @L["blog.back"]</a></p>
     </div>
 </main>
 
-<TrialForm Culture="en" />
+<TrialForm Culture="@L.Culture" />
 <Footer />
 <MobileCta />
 
@@ -84,9 +84,12 @@
             if (Http is { Response.HasStarted: false }) Http.Response.StatusCode = StatusCodes.Status404NotFound;
             return;
         }
+        L.SetCulture(post.Language); // the menu, dates and demo form follow the article
         _card = post.Card;
         _post = post;
     }
+
+    private string In(string page) => L.Path(L.Culture).TrimEnd('/') + "/" + page;
 
     // The serializer escapes < and >, so a title can't close the script element.
     private static string Schema(StoredPost p)
@@ -94,7 +97,7 @@
         var maple = new Dictionary<string, object> { ["@type"] = "Organization", ["name"] = "MapleKiosk" };
         var schema = new Dictionary<string, object>
         {
-            ["@context"] = "https://schema.org", ["@type"] = "BlogPosting", ["headline"] = p.Title, ["description"] = p.Summary,
+            ["@context"] = "https://schema.org", ["@type"] = "BlogPosting", ["headline"] = p.Title, ["inLanguage"] = p.Language, ["description"] = p.Summary,
             ["datePublished"] = (p.PublishedAt ?? p.UpdatedAt).ToString("yyyy-MM-dd"), ["dateModified"] = p.UpdatedAt.ToString("yyyy-MM-dd"),
             ["mainEntityOfPage"] = BlogService.Url(p.Slug), ["author"] = maple, ["publisher"] = maple,
         };
