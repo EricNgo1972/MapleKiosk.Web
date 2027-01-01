@@ -1,3 +1,4 @@
+using MapleKiosk.Web.Pay;
 using MapleKiosk.Web.Shop.Catalog;
 using MapleKiosk.Web.Shop.Checkout;
 using MapleKiosk.Web.Shop.Config;
@@ -53,6 +54,9 @@ public static class AppStoreServiceCollectionExtensions
         services.AddSingleton<IOrderPaidSink, PhoneLineFulfilment>();
         // Numbers whose subscription ended go back to Twilio after the grace period.
         services.AddHostedService<PhoneLineSweeper>();
+
+        // Invoices from MapleOffice, paid at /pay on the same Stripe account (Pay/).
+        services.AddPay();
 
         return services;
     }

@@ -10,7 +10,7 @@ namespace MapleKiosk.Web.Services;
 /// </summary>
 public sealed class SiteDb
 {
-    private const int SchemaVersion = 5;
+    private const int SchemaVersion = 6;
 
     private readonly string _connection;
 
@@ -148,6 +148,52 @@ public sealed class SiteDb
         {
             // The language an article is written in: /blog, /fr/blog, /vi/blog and /ru/blog each list their own.
             Exec(db, "ALTER TABLE blog_posts ADD COLUMN lang TEXT NOT NULL DEFAULT 'en';");
+        }
+        if (version < 6)
+        {
+            // Invoices paid at /pay (Pay/PayStore). A payment's sequence is what MapleOffice reads on from: SQLite has one
+            // writer at a time, so a lower sequence is always visible before a higher one.
+            Exec(db, """
+                CREATE TABLE IF NOT EXISTS pay_requests (
+                    code              TEXT PRIMARY KEY,
+                    revision          INTEGER NOT NULL,
+                    invoice_number    TEXT NOT NULL,
+                    currency          TEXT NOT NULL,
+                    total_cents       INTEGER NOT NULL,
+                    amount_due_cents  INTEGER NOT NULL,
+                    includes_through  INTEGER NOT NULL,
+                    issue_date        TEXT NOT NULL,
+                    due_date          TEXT NOT NULL,
+                    language          TEXT NOT NULL,
+                    seller_name       TEXT NOT NULL,
+                    client_name       TEXT NOT NULL,
+                    client_email      TEXT,
+                    lock_owner        TEXT,
+                    lock_until        INTEGER NOT NULL DEFAULT 0
+                );
+                CREATE TABLE IF NOT EXISTS pay_sessions (
+                    n             INTEGER PRIMARY KEY AUTOINCREMENT,
+                    session_id    TEXT NOT NULL UNIQUE,
+                    code          TEXT NOT NULL,
+                    revision      INTEGER NOT NULL,
+                    amount_cents  INTEGER NOT NULL,
+                    status        TEXT NOT NULL,
+                    created_at    TEXT NOT NULL
+                );
+                CREATE INDEX IF NOT EXISTS ix_pay_sessions_code ON pay_sessions(code);
+                CREATE INDEX IF NOT EXISTS ix_pay_sessions_status ON pay_sessions(status);
+                CREATE TABLE IF NOT EXISTS pay_payments (
+                    sequence           INTEGER PRIMARY KEY AUTOINCREMENT,
+                    code               TEXT NOT NULL,
+                    invoice_number     TEXT NOT NULL,
+                    amount_cents       INTEGER NOT NULL,
+                    currency           TEXT NOT NULL,
+                    paid_at            TEXT NOT NULL,
+                    payment_intent_id  TEXT NOT NULL UNIQUE,
+                    session_id         TEXT NOT NULL
+                );
+                CREATE INDEX IF NOT EXISTS ix_pay_payments_code ON pay_payments(code);
+                """);
         }
         if (version < SchemaVersion) Exec(db, $"PRAGMA user_version={SchemaVersion};");
     }

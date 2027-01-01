@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Text;
+using MapleKiosk.Web.Pay;
 using MapleKiosk.Web.Shop.Catalog;
 using MapleKiosk.Web.Shop.Checkout;
 using MapleKiosk.Web.Shop.Config;
@@ -76,6 +77,8 @@ public static class AppStoreEndpoints
         hooks.MapPost("/stripe", HandleStripeWebhookAsync);
         hooks.MapPost("/bank", HandleBankWebhookAsync);
 
+        app.MapPay();
+
         return app;
     }
 
@@ -94,7 +97,7 @@ public static class AppStoreEndpoints
     }
 
     private static async Task<IResult> HandleStripeWebhookAsync(
-        HttpRequest request, AppStoreConfig config, AppOrderService orders, PhoneLineService phoneLines, ILoggerFactory loggerFactory)
+        HttpRequest request, AppStoreConfig config, AppOrderService orders, PhoneLineService phoneLines, PayService pay, ILoggerFactory loggerFactory)
     {
         var log = loggerFactory.CreateLogger("AppStore.StripeWebhook");
         var secret = await config.GetStripeWebhookSecretAsync();
@@ -109,7 +112,14 @@ public static class AppStoreEndpoints
         var signature = request.Headers["Stripe-Signature"].FirstOrDefault() ?? "";
 
         // The live and test accounts both post here, each signing with its own endpoint secret.
-        var stripeEvent = Verify(json, signature, secret) ?? Verify(json, signature, await config.GetStripeWebhookSecretAsync(test: true));
+        var testSecret = await config.GetStripeWebhookSecretAsync(test: true);
+
+        // An invoice paid at /pay (Pay/), not an order of the shop. Its few session fields are the same in every Stripe API
+        // version, so the signature is enough; the shop's events below must also be of this library's version.
+        if ((Verify(json, signature, secret, anyVersion: true) ?? Verify(json, signature, testSecret, anyVersion: true)) is { } signed
+            && await pay.OnStripeEventAsync(signed)) return Results.Ok();
+
+        var stripeEvent = Verify(json, signature, secret) ?? Verify(json, signature, testSecret);
         if (stripeEvent is null) { log.LogWarning("Stripe webhook signature verification failed."); return Results.BadRequest(); }
 
         // Which account the event came from; orders only accept events from their own (AppOrderService checks).
@@ -151,10 +161,10 @@ public static class AppStoreEndpoints
         return Results.Ok();
     }
 
-    private static Event? Verify(string json, string signature, string secret)
+    private static Event? Verify(string json, string signature, string secret, bool anyVersion = false)
     {
         if (string.IsNullOrEmpty(secret)) return null;
-        try { return EventUtility.ConstructEvent(json, signature, secret); }
+        try { return EventUtility.ConstructEvent(json, signature, secret, throwOnApiVersionMismatch: !anyVersion); }
         catch (StripeException) { return null; }
     }
 

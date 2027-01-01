@@ -124,7 +124,7 @@ app.UseAuthorization();
 // Marketing pages: let a signed-out visitor's browser keep them for 2 minutes, so site.js's
 // hover prefetch makes the next click (language switch, nav) instant. Private (never shared
 // caches) and Vary: Cookie (signing in bypasses it); app pages are never cached.
-string[] uncachedPrefixes = ["/onboarding", "/shop", "/signin", "/access-denied", "/api", "/auth", "/login", "/logout", "/media", "/health", "/_blazor", "/_framework"];
+string[] uncachedPrefixes = ["/onboarding", "/shop", "/pay", "/signin", "/access-denied", "/api", "/auth", "/login", "/logout", "/media", "/health", "/_blazor", "/_framework"];
 app.Use(async (ctx, next) =>
 {
     if (HttpMethods.IsGet(ctx.Request.Method)

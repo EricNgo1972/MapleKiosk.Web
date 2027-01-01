@@ -1,0 +1,110 @@
+@using System.Globalization
+@using MapleKiosk.Web.Pay
+@* Every page under /pay (Pay/PayEndpoints): a whole document, because the site's own loads analytics, the chat and outside
+   fonts, and the address of an invoice is a secret. No script. In the invoice's language, or both when there is no invoice. *@
+
+<!DOCTYPE html>
+<html lang="@(Fr ? "fr-CA" : "en-CA")">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="noindex, nofollow" />
+    <meta name="referrer" content="no-referrer" />
+    <title>@Title — MapleKiosk</title>
+    <link rel="icon" type="image/x-icon" href="/favicon.ico?v=1" />
+    <link rel="stylesheet" href="/css/site.css?v=71" />
+    <link rel="stylesheet" href="/css/pay.css?v=1" />
+</head>
+<body>
+    <main class="pay">
+        <img class="pay__logo" src="/MapleKiosk_rectangle.png" alt="MapleKiosk" />
+        <div class="pay__card">
+            @if (Model.Invoice is { } i)
+            {
+                @if (Model.Received)
+                {
+                    <p class="pay__note pay__note--ok" role="status">@T("Paiement reçu. Merci.", "Payment received. Thank you.")</p>
+                }
+                else if (Model.Confirming && Model.PayableCents > 0)
+                {
+                    <p class="pay__note" role="status">
+                        @T("Nous confirmons votre paiement.", "We are confirming your payment.")
+                        <a href="/pay/@i.Code?done=1">@T("Vérifier de nouveau", "Check again")</a>
+                    </p>
+                }
+                else if (Model.Failed)
+                {
+                    <p class="pay__note pay__note--bad" role="alert">@T("La page de paiement n’a pas pu s’ouvrir. Rien n’a été débité. Réessayez dans une minute.", "The payment page could not be opened. Nothing was charged. Please try again in a minute.")</p>
+                }
+
+                <p class="pay__seller">@i.SellerName</p>
+                <h1>@T("Facture", "Invoice") @i.InvoiceNumber</h1>
+
+                @if (Model.PayableCents == 0)
+                {
+                    <p class="pay__paid">@T("Cette facture est payée. Merci.", "This invoice is paid. Thank you.")</p>
+                }
+                else
+                {
+                    <p class="pay__label">@T("Montant à payer", "Amount to pay")</p>
+                    <p class="pay__amount">@Money(Model.PayableCents)</p>
+                }
+
+                <dl class="pay__facts">
+                    <div><dt>@T("Client", "Client")</dt><dd>@i.ClientName</dd></div>
+                    <div><dt>@T("Échéance", "Due date")</dt><dd>@Day(i.DueDate)</dd></div>
+                </dl>
+
+                @if (Model.PayableCents >= PayService.MinimumCents && !Model.Confirming)
+                {
+                    <form method="post" action="/pay/@i.Code/checkout">
+                        <button type="submit" class="btn btn-primary pay__btn">@T("Payer par carte", "Pay by card")</button>
+                    </form>
+                    <p class="pay__small">@T("Paiement sécurisé sur la page de Stripe.", "Secure payment on Stripe’s page.")</p>
+                }
+                else if (Model.PayableCents is > 0 and < PayService.MinimumCents)
+                {
+                    <p class="pay__small">@T("Ce montant est trop petit pour être payé par carte.", "This amount is too small to be paid by card.")</p>
+                }
+                @if (Model.HasPdf)
+                {
+                    <a class="btn btn-ghost pay__btn" href="/pay/@i.Code/pdf">@T("Voir la facture (PDF)", "View the invoice (PDF)")</a>
+                }
+            }
+            else
+            {
+                <h1>@Both.FrTitle</h1>
+                <p>@Both.FrText</p>
+                <div class="pay__other" lang="en-CA">
+                    <h2>@Both.EnTitle</h2>
+                    <p>@Both.EnText</p>
+                </div>
+            }
+        </div>
+    </main>
+</body>
+</html>
+
+@code {
+    [Parameter] public PayPageModel Model { get; set; } = default!;
+
+    private bool Fr => Model.Invoice is null || Model.Invoice.Language == "fr";
+    private string T(string fr, string en) => Fr ? fr : en;
+    private string Title => Model.Invoice is { } i ? $"{T("Facture", "Invoice")} {i.InvoiceNumber}" : $"{Both.FrTitle} / {Both.EnTitle}";
+
+    private (string FrTitle, string FrText, string EnTitle, string EnText) Both => Model.Kind switch
+    {
+        PayPageKind.Start => ("Payer une facture", "Balayez le code QR de votre facture, ou ouvrez le lien qui s’y trouve.",
+            "Pay an invoice", "Scan the QR code on your invoice, or open the link printed on it."),
+        PayPageKind.TooMany => ("Trop de demandes", "Attendez une minute, puis rechargez la page.",
+            "Too many requests", "Please wait a minute, then reload the page."),
+        PayPageKind.Error => ("Un problème est survenu", "Réessayez dans une minute.",
+            "Something went wrong", "Please try again in a minute."),
+        _ => ("Page introuvable", "Vérifiez le lien ou le code QR de votre facture.",
+            "Page not found", "Please check the link or the QR code on your invoice."),
+    };
+
+    private CultureInfo Culture => CultureInfo.GetCultureInfo(Fr ? "fr-CA" : "en-CA");
+    private string Money(long cents) => (cents / 100m).ToString("C2", Culture) + " CAD";
+    private string Day(string date) => DateOnly.ParseExact(date, "yyyy-MM-dd", CultureInfo.InvariantCulture).ToString(Fr ? "d MMMM yyyy" : "MMMM d, yyyy", Culture);
+}

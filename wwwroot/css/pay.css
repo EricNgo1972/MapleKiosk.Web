@@ -1,0 +1,22 @@
+/* /pay (Components/PayPage.razor): one card, phone first. Colours and buttons are site.css's. */
+.pay{max-width:460px;margin:0 auto;padding:28px 16px 48px}
+.pay__logo{display:block;height:44px;width:auto;margin:0 auto 24px}
+.pay__card{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:28px 22px;text-align:center;overflow-wrap:anywhere}
+.pay__card h1{font-size:24px;line-height:1.25;margin:4px 0 20px}
+.pay__card h2{font-size:20px;margin:0 0 8px}
+.pay__card p{margin:0 0 12px}
+.pay__seller{color:var(--muted);font-weight:600}
+.pay__label,.pay__small{color:var(--muted);font-size:14px}
+.pay__card .pay__label{margin-bottom:0}
+.pay__amount{font-size:34px;font-weight:700;line-height:1.2}
+.pay__paid{font-size:18px;font-weight:600;color:#15803d}
+.pay__facts{margin:20px 0;border-top:1px solid var(--border);text-align:left}
+.pay__facts div{display:flex;justify-content:space-between;gap:16px;padding:12px 0;border-bottom:1px solid var(--border)}
+.pay__facts dt{color:var(--muted);flex:none}
+.pay__facts dd{margin:0;text-align:right;font-weight:600}
+.pay__btn{width:100%;min-height:50px;box-sizing:border-box;text-decoration:none;margin-bottom:10px}
+.pay__note{background:var(--surface-2);border-radius:8px;padding:12px 14px}
+.pay__note a{display:block;color:var(--red);font-weight:600;text-decoration:underline}
+.pay__note--ok{background:#dcfce7;color:#14532d}
+.pay__note--bad{background:#fee2e2;color:#7f1d1d}
+.pay__other{margin-top:24px;padding-top:24px;border-top:1px solid var(--border)}
